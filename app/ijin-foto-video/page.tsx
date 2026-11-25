@@ -57,7 +57,7 @@ function IjinFotoVideoContent() {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/15 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/25 cursor-pointer active:scale-95"
               >
                 <Settings className="size-3 text-white/80" />
-                <span>Setting Approver Foto/Video</span>
+                <span>Setting Approver Visitor</span>
               </button>
             }
           />

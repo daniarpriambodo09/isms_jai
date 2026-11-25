@@ -74,6 +74,30 @@ describe('Esign PDF Generator (Visitor & Internal Karyawan)', () => {
         ...baseData,
         status: 'pending',
         decidedAt: null,
+        verificationCode: null,
+      },
+      ''
+    )
+    expect(pdfBytes).toBeDefined()
+    expect(Buffer.from(pdfBytes.slice(0, 5)).toString()).toBe('%PDF-')
+
+    const doc = await PDFDocument.load(pdfBytes)
+    expect(doc.getPageCount()).toBe(1)
+  })
+
+  it('generates pending internal employee PDF preview cleanly without QR code', async () => {
+    const pdfBytes = await buildEsignPdf(
+      {
+        ...baseData,
+        requestType: 'internal',
+        nik: '3323600021',
+        requesterName: 'Naufal Aqil',
+        dept: 'Information Technology',
+        cameraControlNo: 'CAM-01',
+        cameraSerialNo: null,
+        status: 'pending',
+        decidedAt: null,
+        verificationCode: null,
       },
       ''
     )

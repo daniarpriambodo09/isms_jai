@@ -156,7 +156,7 @@ export async function POST(request: NextRequest) {
     let smartDeviceControlNo: string | null = null
     let picJai: string | null = null
     let photoIdNo: string | null = null
-    let picApproveId = 0
+    let picApproveId: number | null = null
     let visitorApproverName = 'Teguh Sunjoyo'
     let visitorApproverTitle = 'Information Assets Administrator'
 
@@ -252,15 +252,6 @@ export async function POST(request: NextRequest) {
         const picCheck = await query<{ id: number }>(`SELECT id FROM pic_approvers WHERE id = $1`, [rawPicId])
         if (picCheck.rows.length > 0) {
           picApproveId = rawPicId
-        }
-      }
-      if (!picApproveId) {
-        const defaultPic = await query<{ id: number }>(`SELECT id FROM pic_approvers WHERE is_visitor_default = true LIMIT 1`)
-        if (defaultPic.rows.length > 0) {
-          picApproveId = defaultPic.rows[0].id
-        } else {
-          const anyPic = await query<{ id: number }>(`SELECT id FROM pic_approvers ORDER BY id ASC LIMIT 1`)
-          picApproveId = anyPic.rows[0]?.id ?? null
         }
       }
     } else {

@@ -317,14 +317,35 @@ export async function listMyApprovals(email: string): Promise<{ pending: MyAppro
               to_char(r.decided_at, 'YYYY-MM-DD"T"HH24:MI:SSZ') AS decided_at,
               to_char(r.from_at, 'YYYY-MM-DD"T"HH24:MI:SSZ') AS from_at,
               to_char(r.to_at, 'YYYY-MM-DD"T"HH24:MI:SSZ') AS to_at,
-              COALESCE(pic.name, def.name) AS pic_name,
-              COALESCE(pic.full_name, def.full_name) AS pic_full_name,
-              COALESCE(pic.email, def.email) AS pic_email,
-              COALESCE(pic.title, def.title) AS pic_title
+              COALESCE(
+                CASE WHEN r.request_type = 'visitor' THEN def.name ELSE NULL END,
+                pic.name
+              ) AS pic_name,
+              COALESCE(
+                CASE WHEN r.request_type = 'visitor' THEN def.full_name ELSE NULL END,
+                pic.full_name
+              ) AS pic_full_name,
+              COALESCE(
+                CASE WHEN r.request_type = 'visitor' THEN def.email ELSE NULL END,
+                pic.email,
+                pic_adm.email
+              ) AS pic_email,
+              COALESCE(
+                CASE WHEN r.request_type = 'visitor' THEN def.title ELSE NULL END,
+                pic.title
+              ) AS pic_title
        FROM photo_video_requests r
        LEFT JOIN pic_approvers pic ON pic.id = r.pic_approve_id
-       LEFT JOIN pic_approvers def ON def.is_visitor_default = true
-       WHERE lower(trim(COALESCE(pic.email, def.email))) = $1
+       LEFT JOIN admins pic_adm ON r.request_type = 'internal' AND pic.id IS NOT NULL
+         AND (lower(pic_adm.username) = lower(regexp_replace(pic.name, '[^a-zA-Z0-9]', '', 'g'))
+              OR (pic.email IS NOT NULL AND lower(pic_adm.email) = lower(pic.email)))
+       LEFT JOIN pic_approvers def ON def.is_visitor_default = true AND r.request_type = 'visitor'
+       WHERE lower(trim(
+               CASE
+                 WHEN r.request_type = 'visitor' THEN COALESCE(def.email, pic.email)
+                 ELSE COALESCE(pic.email, pic_adm.email)
+               END
+             )) = $1
           OR (EXISTS (SELECT 1 FROM admins a WHERE lower(trim(a.email)) = $1 AND a.role = 'ism_admin') AND r.request_type = 'internal')
        ORDER BY COALESCE(r.decided_at, r.submitted_at) DESC`,
       [address]

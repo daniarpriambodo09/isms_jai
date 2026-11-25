@@ -76,8 +76,8 @@ export async function POST(request: NextRequest) {
   const action = body.action
 
   try {
-    const requestRow = await query<{ id: number; status: string; pic_approve_id: number | null; verification_code: string | null }>(
-      `SELECT id, status, pic_approve_id, verification_code FROM photo_video_requests WHERE approval_token = $1`,
+    const requestRow = await query<{ id: number; status: string; request_type: string; pic_approve_id: number | null; verification_code: string | null }>(
+      `SELECT id, status, request_type, pic_approve_id, verification_code FROM photo_video_requests WHERE approval_token = $1`,
       [token]
     )
     const row = requestRow.rows[0]
@@ -90,17 +90,22 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: 'Pengajuan ini sudah diputuskan sebelumnya — link ini tidak berlaku lagi.' }, { status: 409 })
     }
 
-    let picResult = await query<{ full_name: string | null; name: string; title: string | null }>(
-      `SELECT full_name, name, title FROM pic_approvers WHERE id = $1`,
-      [row.pic_approve_id]
-    )
-    if (!picResult.rows[0]) {
-      picResult = await query<{ full_name: string | null; name: string; title: string | null }>(
+    const isVisitor = row.request_type === 'visitor'
+    let picResult = row.pic_approve_id
+      ? await query<{ full_name: string | null; name: string; title: string | null }>(
+          `SELECT full_name, name, title FROM pic_approvers WHERE id = $1`,
+          [row.pic_approve_id]
+        )
+      : { rows: [] as Array<{ full_name: string | null; name: string; title: string | null }> }
+
+    if (isVisitor) {
+      const defResult = await query<{ full_name: string | null; name: string; title: string | null }>(
         `SELECT full_name, name, title FROM pic_approvers WHERE is_visitor_default = true LIMIT 1`
       )
+      if (defResult.rows[0]) picResult = defResult
     }
-    const approverName = picResult.rows[0]?.full_name ?? picResult.rows[0]?.name ?? 'Teguh Sunjoyo'
-    const approverTitle = picResult.rows[0]?.title ?? 'Information Assets Administrator'
+    const approverName = picResult.rows[0]?.full_name ?? picResult.rows[0]?.name ?? (isVisitor ? 'Teguh Sunjoyo' : 'PIC Departemen')
+    const approverTitle = picResult.rows[0]?.title ?? (isVisitor ? 'Information Assets Administrator' : 'Dept. Promoter')
 
     const status = action === 'approve' ? 'approved' : 'rejected'
     const verificationCode = `JAI-${row.id}-${randomBytes(4).toString('hex').toUpperCase()}`

@@ -313,6 +313,7 @@ export function PhotoVideoRequestForm({ locale, initialRef = null }: { locale: '
   }, [isInternal])
 
   useEffect(() => {
+    if (isInternal) return
     fetch(`${API_BASE_PATH}/api/pic-approvers/visitor-default`, { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : { approver: null }))
       .then((data: { approver: VisitorApprover | null }) => {

@@ -49,25 +49,27 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const row = result.rows[0]
     if (!row) return NextResponse.json({ message: 'Dokumen tidak ditemukan.' }, { status: 404 })
 
-    if (row.status === 'pending' || !row.decided_at || !row.decided_by) {
-      return NextResponse.json({ message: 'Pengajuan ini belum diputuskan — surat pengajuan PDF belum tersedia.' }, { status: 400 })
-    }
+    const isPending = row.status === 'pending' || !row.decided_at || !row.decided_by
 
-    let verificationCode = row.verification_code
-    if (!verificationCode) {
+    let verificationCode = isPending ? null : row.verification_code
+    if (!isPending && !verificationCode) {
       verificationCode = `JAI-${row.id}-${randomBytes(4).toString('hex').toUpperCase()}`
       await query(`UPDATE photo_video_requests SET verification_code = $1 WHERE id = $2`, [verificationCode, row.id])
     }
 
-    if (code && verificationCode !== code) {
+    if (code && (isPending || verificationCode !== code)) {
       return NextResponse.json({ message: 'Kode verifikasi tidak sesuai.' }, { status: 403 })
     }
 
     const settings = await getSmtpSettings()
     const base = resolveAppBaseUrl(settings?.appUrl, request.nextUrl.origin)
-    const verifyUrl = `${base}/isms-jai/verifikasi/${row.id}?code=${verificationCode}`
+    const verifyUrl = !isPending && verificationCode ? `${base}/isms-jai/verifikasi/${row.id}?code=${verificationCode}` : ''
 
-    // Resolve the approver's full name and title from pic_approvers (e.g. Pak Tsu / Teguh Sunjoyo)
+    const isVisitor = row.request_type === 'visitor'
+
+    // Resolve the approver's full name and title. Visitor requests always use
+    // the configured Visitor approver (`is_visitor_default = true`), whereas
+    // Internal requests use only their own department PIC (`pic_approve_id` / `decided_by`).
     const picResult = await query<{ full_name: string | null; name: string; title: string | null }>(
       `SELECT pic.full_name, pic.name, pic.title
        FROM photo_video_requests r
@@ -75,9 +77,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
        WHERE r.id = $1`,
       [id]
     )
-    const defApprover = await query<{ full_name: string | null; name: string; title: string | null }>(
-      `SELECT full_name, name, title FROM pic_approvers WHERE is_visitor_default = true LIMIT 1`
-    )
+    const defApprover = isVisitor
+      ? await query<{ full_name: string | null; name: string; title: string | null }>(
+          `SELECT full_name, name, title FROM pic_approvers WHERE is_visitor_default = true LIMIT 1`
+        )
+      : { rows: [] as Array<{ full_name: string | null; name: string; title: string | null }> }
 
     const rawDecidedBy = (row.decided_by || '').trim()
     const isAutoOrGeneric = !rawDecidedBy
@@ -86,22 +90,17 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       || rawDecidedBy.toLowerCase().includes('lobby')
       || rawDecidedBy.toLowerCase().includes('auto')
 
-    // For visitor requests, the official approver on the form is always Pak Teguh Sunjoyo (IAA)
-    const isVisitor = row.request_type === 'visitor'
-
     const approverFullName = isVisitor
-      ? (picResult.rows[0]?.full_name || picResult.rows[0]?.name || defApprover.rows[0]?.full_name || defApprover.rows[0]?.name || 'Teguh Sunjoyo')
+      ? (defApprover.rows[0]?.full_name || defApprover.rows[0]?.name || picResult.rows[0]?.full_name || picResult.rows[0]?.name || 'Teguh Sunjoyo')
       : (!isAutoOrGeneric && rawDecidedBy)
         ? rawDecidedBy
-        : picResult.rows[0]?.full_name || picResult.rows[0]?.name || defApprover.rows[0]?.full_name || defApprover.rows[0]?.name || 'Teguh Sunjoyo'
+        : picResult.rows[0]?.full_name || picResult.rows[0]?.name || 'PIC Departemen'
 
     const approverTitle = isVisitor
-      ? (picResult.rows[0]?.title || defApprover.rows[0]?.title || 'Information Assets Administrator')
+      ? (defApprover.rows[0]?.title || picResult.rows[0]?.title || 'Information Assets Administrator')
       : (!isAutoOrGeneric && row.decided_by_title && !row.decided_by_title.toLowerCase().includes('reception'))
         ? row.decided_by_title
-        : picResult.rows[0]?.title
-          || defApprover.rows[0]?.title
-          || (row.request_type === 'internal' ? 'Dept. Promoter' : 'Information Assets Administrator')
+        : picResult.rows[0]?.title || 'Dept. Promoter'
 
     const pdfBytes = await buildEsignPdf(
       {
@@ -115,8 +114,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         toAt: row.to_at,
         location: row.location,
         objective: row.objective,
-        status: (row.status || 'pending') as 'approved' | 'rejected' | 'pending',
-        decidedAt: row.decided_at,
+        status: (isPending ? 'pending' : (row.status || 'pending')) as 'approved' | 'rejected' | 'pending',
+        decidedAt: isPending ? null : row.decided_at,
         approverFullName,
         approverTitle,
         verificationCode,

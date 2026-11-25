@@ -328,11 +328,21 @@ export async function buildEsignPdf(data: EsignRequestData, verifyUrl: string): 
   }
   // Below the frame (its bottom line sits at 437.7) when the line above is taken.
   const footBaseline = escort ? (toLocal(437.7) - FOOT_SIZE) / 2 : stripMiddle - FOOT_SIZE * 0.36
-  const codeLabel = `Kode Verifikasi: ${data.verificationCode}`
-  page.drawText(codeLabel, { x: FOOT_X, y: footBaseline, size: FOOT_SIZE, font: bold, color: rgb(0.35, 0.35, 0.35) })
-  const linkX = FOOT_X + bold.widthOfTextAtSize(codeLabel, FOOT_SIZE) + 12
-  const link = fitOneLine(font, `Verifikasi keaslian: ${verifyUrl}`, FOOT_RIGHT - linkX, FOOT_SIZE, 4.5)
-  page.drawText(link.text, { x: linkX, y: footBaseline, size: link.size, font, color: rgb(0.45, 0.45, 0.45) })
+  if (isPending || !data.verificationCode) {
+    page.drawText('Status: Menunggu Persetujuan — QR Code verifikasi hanya dicetak setelah disetujui.', {
+      x: FOOT_X,
+      y: footBaseline,
+      size: FOOT_SIZE,
+      font: bold,
+      color: rgb(0.55, 0.35, 0.05),
+    })
+  } else {
+    const codeLabel = `Kode Verifikasi: ${data.verificationCode}`
+    page.drawText(codeLabel, { x: FOOT_X, y: footBaseline, size: FOOT_SIZE, font: bold, color: rgb(0.35, 0.35, 0.35) })
+    const linkX = FOOT_X + bold.widthOfTextAtSize(codeLabel, FOOT_SIZE) + 12
+    const link = fitOneLine(font, `Verifikasi keaslian: ${verifyUrl}`, FOOT_RIGHT - linkX, FOOT_SIZE, 4.5)
+    page.drawText(link.text, { x: linkX, y: footBaseline, size: link.size, font, color: rgb(0.45, 0.45, 0.45) })
+  }
 
   return pdf.save()
 }

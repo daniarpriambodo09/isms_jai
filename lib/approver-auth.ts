@@ -82,10 +82,16 @@ export async function findApproverEmailByToken(token: string): Promise<string | 
   // 4. Izin Foto / Video (photo_video_requests)
   try {
     const res = await query<{ email: string | null }>(
-      `SELECT COALESCE(pic.email, def.email, adm.email) AS email
+      `SELECT CASE
+                WHEN r.request_type = 'visitor' THEN COALESCE(def.email, pic.email, adm.email)
+                ELSE COALESCE(pic.email, pic_adm.email, adm.email)
+              END AS email
        FROM photo_video_requests r
        LEFT JOIN pic_approvers pic ON pic.id = r.pic_approve_id
-       LEFT JOIN pic_approvers def ON def.is_visitor_default = true
+       LEFT JOIN admins pic_adm ON r.request_type = 'internal' AND pic.id IS NOT NULL
+         AND (lower(pic_adm.username) = lower(regexp_replace(pic.name, '[^a-zA-Z0-9]', '', 'g'))
+              OR (pic.email IS NOT NULL AND lower(pic_adm.email) = lower(pic.email)))
+       LEFT JOIN pic_approvers def ON def.is_visitor_default = true AND r.request_type = 'visitor'
        LEFT JOIN (SELECT email FROM admins WHERE role IN ('ism_admin', 'approver') AND email IS NOT NULL LIMIT 1) adm ON true
        WHERE r.approval_token = $1
        LIMIT 1`,

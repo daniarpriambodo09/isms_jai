@@ -77,6 +77,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     )
     let approverName: string | null = null
     let approverTitle: string | null = null
+    const isVisitor = reqInfo.rows[0]?.request_type === 'visitor'
     const picId = reqInfo.rows[0]?.pic_approve_id
 
     if (picId) {
@@ -86,11 +87,11 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       )
       if (picRes.rows[0]) {
         approverName = picRes.rows[0].full_name || picRes.rows[0].name
-        approverTitle = picRes.rows[0].title
+        approverTitle = picRes.rows[0].title || (isVisitor ? null : 'Dept. Promoter')
       }
     }
 
-    if (!approverName) {
+    if (isVisitor) {
       const defPic = await query<{ full_name: string | null; name: string; title: string | null }>(
         `SELECT full_name, name, title FROM pic_approvers WHERE is_visitor_default = true LIMIT 1`
       )
@@ -98,11 +99,11 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         approverName = defPic.rows[0].full_name || defPic.rows[0].name
         approverTitle = defPic.rows[0].title
       }
-    }
-
-    if (!approverName) {
-      approverName = 'Teguh Sunjoyo'
-      approverTitle = 'Information Assets Administrator'
+      if (!approverName) approverName = 'Teguh Sunjoyo'
+      if (!approverTitle) approverTitle = 'Information Assets Administrator'
+    } else {
+      if (!approverName) approverName = admin.username
+      if (!approverTitle) approverTitle = 'Dept. Promoter'
     }
 
     let companionsJson: string | null = null

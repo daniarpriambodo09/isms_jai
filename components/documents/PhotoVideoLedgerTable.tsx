@@ -252,6 +252,40 @@ export function PhotoVideoLedgerTable({ canViewPdf = true }: { canViewPdf?: bool
     </button>
   )
 
+  const renderActionsCell = (r: LedgerRequest) => (
+    <td className="whitespace-nowrap px-4 py-3">
+      <div className="flex items-center gap-1.5">
+        {adminUser && r.status === 'pending' && (
+          <button
+            type="button"
+            onClick={() => handleResendEmail(r)}
+            disabled={resendingId === r.id}
+            aria-label={`Kirim ulang email persetujuan ${r.requester_name}`}
+            title="Kirim ulang email persetujuan ke approver"
+            className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-700 transition hover:bg-amber-500/20 disabled:opacity-50"
+          >
+            {resendingId === r.id ? <Loader2 className="size-3 animate-spin" /> : <Send className="size-3" />}
+            <span>Kirim Ulang</span>
+          </button>
+        )}
+        {canViewPdf && (
+          <a
+            href={`${API_BASE_PATH}/api/photo-video-requests/${r.id}/pdf`}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`Lihat form pengajuan PDF ${r.requester_name}`}
+            title={r.status === 'pending' ? 'Lihat pratinjau form pengajuan PDF (menunggu persetujuan)' : 'Lihat form pengajuan resmi PDF'}
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-semibold text-foreground transition hover:bg-secondary"
+          >
+            <Eye className="size-3.5" />
+            <span>Lihat Form</span>
+          </a>
+        )}
+        {canDelete && deleteButton(r)}
+      </div>
+    </td>
+  )
+
   const typedRequests = useMemo(() => requests.filter((r) => r.request_type === locale), [requests, locale])
 
   const filteredRequests = useMemo(() => {
@@ -331,8 +365,9 @@ export function PhotoVideoLedgerTable({ canViewPdf = true }: { canViewPdf?: bool
     }
   }
 
+  const internalActions = canViewPdf || canDelete || !!adminUser
   const visitorActions = canViewPdf || canDelete || !!adminUser
-  const internalColCount = canDelete ? 22 : 21
+  const internalColCount = internalActions ? 21 : 20
   const visitorColCount = visitorActions ? 16 : 15
 
   return (
@@ -385,10 +420,10 @@ export function PhotoVideoLedgerTable({ canViewPdf = true }: { canViewPdf?: bool
       <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
         <div className="overflow-x-auto">
           {locale === 'internal' ? (
-            <table className="w-full min-w-[1800px] text-sm">
+            <table className={`w-full text-sm ${internalActions ? 'min-w-[1920px]' : 'min-w-[1800px]'}`}>
               <thead className="table-head-gradient">
                 <tr>
-                  {['No', 'Tanggal Daftar', 'NIK', 'Nama', 'Dept/Seksi', 'Dept. PIC Kamera', 'No. Kontrol Kamera', 'No. ID Photography', 'No. Kontrol USB', 'No. Kontrol Smart Device', 'PIC Approve', 'PIC Pendamping JAI', 'Dari', 'Sampai', 'Waktu Dikembalikan', 'VIRUS CHECK *)', 'DELETE / FORMAT **)', 'Lokasi', 'Tujuan', 'Status', ...(canDelete ? ['Aksi'] : [])].map((head) => (
+                  {['No', 'Tanggal Daftar', 'NIK', 'Nama', 'Dept/Seksi', 'Dept. PIC Kamera', 'No. Kontrol Kamera', 'No. ID Photography', 'No. Kontrol USB', 'No. Kontrol Smart Device', 'PIC Approve', 'PIC Pendamping JAI', 'Dari', 'Sampai', 'Waktu Dikembalikan', 'VIRUS CHECK *)', 'DELETE / FORMAT **)', 'Lokasi', 'Tujuan', 'Status', ...(internalActions ? ['Aksi'] : [])].map((head) => (
                     <th key={head} className="whitespace-nowrap px-4 py-3 text-left text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">{head}</th>
                   ))}
                 </tr>
@@ -488,7 +523,7 @@ export function PhotoVideoLedgerTable({ canViewPdf = true }: { canViewPdf?: bool
                     <td className="px-4 py-3 text-xs text-muted-foreground">{r.location}</td>
                     <td className="min-w-[160px] px-4 py-3 text-xs text-muted-foreground">{r.objective}</td>
                     <StatusCell r={r} />
-                    {canDelete && <td className="whitespace-nowrap px-4 py-3">{deleteButton(r)}</td>}
+                    {internalActions && renderActionsCell(r)}
                   </tr>
                 ))}
               </tbody>
@@ -556,44 +591,7 @@ export function PhotoVideoLedgerTable({ canViewPdf = true }: { canViewPdf?: bool
                     <td className="px-4 py-3 text-xs text-muted-foreground">{r.location}</td>
                     <td className="min-w-[160px] px-4 py-3 text-xs text-muted-foreground">{r.objective}</td>
                     <StatusCell r={r} />
-                    {visitorActions && (
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <div className="flex items-center gap-1">
-                          {adminUser && r.status === 'pending' && (
-                            <button
-                              type="button"
-                              onClick={() => handleResendEmail(r)}
-                              disabled={resendingId === r.id}
-                              aria-label={`Kirim ulang email persetujuan ${r.requester_name}`}
-                              title="Kirim ulang email persetujuan ke approver"
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 transition disabled:opacity-50"
-                            >
-                              {resendingId === r.id ? (
-                                <Loader2 className="size-3 animate-spin" />
-                              ) : (
-                                <Send className="size-3" />
-                              )}
-                              <span>Kirim Ulang</span>
-                            </button>
-                          )}
-                          {canViewPdf && (r.status !== 'pending' ? (
-                            <a
-                              href={`${API_BASE_PATH}/api/photo-video-requests/${r.id}/pdf`}
-                              target="_blank"
-                              rel="noreferrer"
-                              aria-label={`Lihat surat pengajuan PDF ${r.requester_name}`}
-                              title="Lihat hasil pengajuan (surat pengajuan PDF)"
-                              className="grid size-8 place-items-center rounded-md text-muted-foreground transition hover:bg-secondary hover:text-foreground"
-                            >
-                              <Eye className="size-3.5" />
-                            </a>
-                          ) : (
-                            <span className="grid size-8 place-items-center text-muted-foreground/40">—</span>
-                          ))}
-                          {canDelete && deleteButton(r)}
-                        </div>
-                      </td>
-                    )}
+                    {visitorActions && renderActionsCell(r)}
                   </tr>
                 ))}
               </tbody>

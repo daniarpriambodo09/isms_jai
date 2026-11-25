@@ -70,21 +70,28 @@ export async function PUT(request: NextRequest) {
     if (!email) return NextResponse.json({ message: 'Email wajib diisi.' }, { status: 400 })
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return NextResponse.json({ message: 'Format email tidak valid.' }, { status: 400 })
 
-    const existing = await query<{ id: number }>('SELECT id FROM pic_approvers WHERE is_visitor_default = true LIMIT 1')
-    const result = existing.rows[0]
-      ? await query<VisitorDefaultRow>(
-          `UPDATE pic_approvers SET full_name = $2, title = $3, email = $4, salutation = $5
-           WHERE id = $1 RETURNING id, name, full_name, title, email, salutation, created_at AS updated_at`,
-          [existing.rows[0].id, fullName, title, email, salutation]
-        )
-      : await query<VisitorDefaultRow>(
-          `INSERT INTO pic_approvers (name, department_id, full_name, title, email, is_visitor_default, salutation)
-           VALUES ($1, NULL, $2, $3, $4, true, $5)
-           RETURNING id, name, full_name, title, email, salutation, created_at AS updated_at`,
-          [deriveCode(fullName), fullName, title, email, salutation]
-        )
-
-    const row = result.rows[0]
+    const existing = await query<{ id: number; department_id: number | null }>(
+      'SELECT id, department_id FROM pic_approvers WHERE is_visitor_default = true LIMIT 1'
+    )
+    let row: VisitorDefaultRow
+    if (existing.rows[0] && existing.rows[0].department_id === null) {
+      row = (await query<VisitorDefaultRow>(
+        `UPDATE pic_approvers SET full_name = $2, title = $3, email = $4, salutation = $5
+         WHERE id = $1 RETURNING id, name, full_name, title, email, salutation, created_at AS updated_at`,
+        [existing.rows[0].id, fullName, title, email, salutation]
+      )).rows[0]
+    } else {
+      // Previously marked a department PIC row as is_visitor_default — detach cleanly so the dept PIC stays intact.
+      if (existing.rows[0]) {
+        await query('UPDATE pic_approvers SET is_visitor_default = false WHERE id = $1', [existing.rows[0].id])
+      }
+      row = (await query<VisitorDefaultRow>(
+        `INSERT INTO pic_approvers (name, department_id, full_name, title, email, is_visitor_default, salutation)
+         VALUES ($1, NULL, $2, $3, $4, true, $5)
+         RETURNING id, name, full_name, title, email, salutation, created_at AS updated_at`,
+        [deriveCode(fullName), fullName, title, email, salutation]
+      )).rows[0]
+    }
     await logActivity(session, 'update', 'pic_approvers', row.id, `Mengatur approver default Visitor: ${fullName}`)
     return NextResponse.json({ approver: { id: row.id, fullName: row.full_name, title: row.title, email: row.email, salutation: row.salutation } })
   } catch (error) {

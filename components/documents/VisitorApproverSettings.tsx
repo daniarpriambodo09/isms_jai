@@ -78,15 +78,15 @@ export function VisitorApproverSettings({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Setting Approver Ijin Foto/Video"
+          aria-label="Setting Approver Visitor (Ijin Foto/Video)"
           className="flex max-h-[calc(100vh-2rem)] w-full max-w-md flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden"
         >
           <div className="flex items-center justify-between border-b border-border px-5 py-4 shrink-0 bg-card">
             <div className="flex items-center gap-2.5">
               <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary"><UserCog className="size-4" /></span>
               <div>
-                <p className="text-sm font-bold text-foreground">Setting Approver Ijin Foto/Video</p>
-                <p className="text-xs text-muted-foreground">Nama ini akan dicetak tepat di bawah barcode persetujuan dokumen.</p>
+                <p className="text-sm font-bold text-foreground">Setting Approver Visitor (Ijin Foto/Video)</p>
+                <p className="text-xs text-muted-foreground">Khusus pengajuan Visitor / Tamu Eksternal — dicetak di bawah barcode PDF Visitor.</p>
               </div>
             </div>
             <button type="button" onClick={() => setOpen(false)} aria-label="Tutup" className="grid size-8 place-items-center rounded-full text-muted-foreground transition hover:bg-secondary hover:text-foreground">
@@ -122,7 +122,7 @@ export function VisitorApproverSettings({
                   <span className={labelClass}>Email Approver</span>
                   <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="nama@jatimautocomp.com" className={inputClass} />
                 </label>
-                <p className="text-[11px] text-muted-foreground">Notifikasi email persetujuan pengajuan baru (Internal maupun Visitor) akan dikirimkan langsung ke alamat email Approver ini.</p>
+                <p className="text-[11px] text-muted-foreground">Khusus pengajuan Visitor: notifikasi email persetujuan Visitor akan dikirimkan langsung ke alamat email Approver ini (terpisah dari approver departemen / Internal).</p>
                 {error && <p className="text-xs text-destructive">{error}</p>}
               </div>
             )}
@@ -158,7 +158,7 @@ export function VisitorApproverSettings({
           onClick={() => setOpen(true)}
           className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-2 text-xs font-semibold text-muted-foreground shadow-sm transition hover:bg-secondary hover:text-foreground"
         >
-          <Settings2 className="size-3.5" /> Setting Approver
+          <Settings2 className="size-3.5" /> Setting Approver Visitor
         </button>
       )}
 

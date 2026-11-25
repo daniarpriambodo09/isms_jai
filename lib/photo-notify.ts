@@ -57,13 +57,28 @@ async function getRow(id: number) {
     `SELECT r.id, r.request_type, r.nik, r.requester_name, r.dept_or_company, r.location, r.objective, r.from_at, r.to_at, r.status,
             r.decided_by, r.decision_note, r.camera_control_no, r.photo_id_no, r.usb_control_no, r.smart_device_control_no, r.ref_token, r.verification_code,
             r.requester_email, r.result_mailed_at, r.approval_token,
-            COALESCE(pic.full_name, pic.name, def.full_name, def.name) AS pic_name,
-            COALESCE(pic.email, def.email) AS approver_email,
-            COALESCE(pic.salutation, def.salutation) AS approver_salutation,
-            COALESCE(pic.title, def.title) AS approver_title
+            CASE
+              WHEN r.request_type = 'visitor' THEN COALESCE(def.full_name, def.name, pic.full_name, pic.name)
+              ELSE COALESCE(pic.full_name, pic.name)
+            END AS pic_name,
+            CASE
+              WHEN r.request_type = 'visitor' THEN COALESCE(def.email, pic.email)
+              ELSE COALESCE(pic.email, pic_adm.email)
+            END AS approver_email,
+            CASE
+              WHEN r.request_type = 'visitor' THEN COALESCE(def.salutation, pic.salutation)
+              ELSE pic.salutation
+            END AS approver_salutation,
+            CASE
+              WHEN r.request_type = 'visitor' THEN COALESCE(def.title, pic.title)
+              ELSE pic.title
+            END AS approver_title
      FROM photo_video_requests r
      LEFT JOIN pic_approvers pic ON pic.id = r.pic_approve_id
-     LEFT JOIN pic_approvers def ON def.is_visitor_default = true
+     LEFT JOIN admins pic_adm ON r.request_type = 'internal' AND pic.id IS NOT NULL
+       AND (lower(pic_adm.username) = lower(regexp_replace(pic.name, '[^a-zA-Z0-9]', '', 'g'))
+            OR (pic.email IS NOT NULL AND lower(pic_adm.email) = lower(pic.email)))
+     LEFT JOIN pic_approvers def ON def.is_visitor_default = true AND r.request_type = 'visitor'
      WHERE r.id = $1`,
     [id]
   )).rows[0] ?? null
@@ -238,9 +253,12 @@ export async function resendPhotoVisitorApprovalEmail(id: number): Promise<{ suc
     }>(
       `SELECT r.id, r.request_type, r.status, r.requester_name, r.dept_or_company, r.dept, r.location, r.objective,
               r.from_at, r.to_at, r.escort_name, r.escort_dept, r.pic_jai, r.approval_token,
-              pic.email as pic_email, COALESCE(pic.full_name, pic.name) as pic_fullname, pic.salutation as pic_salutation
+              COALESCE(def.email, pic.email) as pic_email,
+              COALESCE(def.full_name, def.name, pic.full_name, pic.name) as pic_fullname,
+              COALESCE(def.salutation, pic.salutation) as pic_salutation
        FROM photo_video_requests r
        LEFT JOIN pic_approvers pic ON pic.id = r.pic_approve_id
+       LEFT JOIN pic_approvers def ON def.is_visitor_default = true AND r.request_type = 'visitor'
        WHERE r.id = $1`,
       [id]
     )

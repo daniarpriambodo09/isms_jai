@@ -97,18 +97,13 @@ export async function ensurePhotoVideoColumns(): Promise<void> {
           ADD COLUMN IF NOT EXISTS title VARCHAR(255);
       `)
 
-      // Ensure at least one PIC approver has is_visitor_default = true
+      // Ensure a dedicated standalone Visitor default approver exists (never hijacking a department PIC row)
       const defaultPic = await query<{ id: number }>('SELECT id FROM pic_approvers WHERE is_visitor_default = true LIMIT 1')
       if (defaultPic.rows.length === 0) {
-        const anyPic = await query<{ id: number }>('SELECT id FROM pic_approvers ORDER BY id ASC LIMIT 1')
-        if (anyPic.rows.length > 0) {
-          await query('UPDATE pic_approvers SET is_visitor_default = true WHERE id = $1', [anyPic.rows[0].id])
-        } else {
-          await query(`
-            INSERT INTO pic_approvers (name, full_name, title, email, is_visitor_default, salutation)
-            VALUES ('TSU', 'Teguh Sunjoyo', 'Information Assets Administrator', 'teguh@jai.co.id', true, 'Bpk.')
-          `)
-        }
+        await query(`
+          INSERT INTO pic_approvers (name, department_id, full_name, title, email, is_visitor_default, salutation)
+          VALUES ('TSU', NULL, 'Teguh Sunjoyo', 'Information Assets Administrator', 'teguh@jai.co.id', true, 'Bpk.')
+        `)
       }
 
       // Self-heal: Ensure visitor approved requests show official approver (Teguh Sunjoyo / IAA)

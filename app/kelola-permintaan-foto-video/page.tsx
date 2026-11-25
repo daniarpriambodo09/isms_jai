@@ -405,7 +405,7 @@ function KelolaPermintaanFotoVideoContent() {
                     type="button"
                     className="inline-flex items-center gap-2 rounded-lg border border-primary-foreground/25 bg-primary-foreground/15 px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-foreground/25 shadow-xs"
                   >
-                    <UserCog className="size-4" /> Setting Approver
+                    <UserCog className="size-4" /> Setting Approver Visitor
                   </button>
                 }
               />
@@ -450,7 +450,7 @@ function KelolaPermintaanFotoVideoContent() {
             </span>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Approver Resmi Foto/Video:</span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Approver Resmi Visitor (Foto/Video):</span>
                 <span className="font-bold text-foreground text-sm">
                   {activeApprover?.fullName || 'Teguh Sunjoyo'}
                 </span>
@@ -459,8 +459,8 @@ function KelolaPermintaanFotoVideoContent() {
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Nama dan jabatan ini otomatis dicetak di bawah barcode QR persetujuan pada dokumen resmi.
-                {activeApprover?.email && ` · Email otorisasi: ${activeApprover.email}`}
+                Nama dan jabatan ini dicetak di bawah barcode QR dokumen Visitor (terpisah dari approver departemen Internal).
+                {activeApprover?.email && ` · Email otorisasi Visitor: ${activeApprover.email}`}
               </p>
             </div>
           </div>
@@ -471,7 +471,7 @@ function KelolaPermintaanFotoVideoContent() {
                 type="button"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground shadow-xs transition hover:bg-secondary"
               >
-                <Settings className="size-3.5" /> Ubah Setting Approver
+                <Settings className="size-3.5" /> Ubah Approver Visitor
               </button>
             }
           />

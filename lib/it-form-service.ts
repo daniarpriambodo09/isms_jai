@@ -542,7 +542,7 @@ export async function addItApprover(data: {
     `INSERT INTO it_form_approvers (
        form_code, form_name, slot_number, slot_label, role_title, person_name,
        salutation, initials, email, department, sections, is_active, sort_order
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13)
      RETURNING *`,
     [
       data.form_code,
@@ -617,7 +617,7 @@ export async function updateItApprover(
     values.push(data.department)
   }
   if (data.sections !== undefined) {
-    fields.push(`sections = ${idx++}`)
+    fields.push(`sections = $${idx++}::jsonb`)
     values.push(JSON.stringify(Array.isArray(data.sections) ? data.sections : []))
   }
   if (data.is_active !== undefined) {
@@ -692,16 +692,19 @@ export async function createItFormSubmission(data: {
       slotMap.set(app.slot_number, app)
     }
   }
-  // For Slot 1 (Departemen Manager), if generic or placeholder, check if a manager is registered for this department on other IT forms
+  // For Slot 1 (Departemen Manager) on standard IT forms, if generic or placeholder, check if a manager is registered for this department on other IT forms
   const currentSlot1 = slotMap.get(1)
-  if (!currentSlot1 || currentSlot1.department?.toLowerCase() === 'departemen pemohon' || !currentSlot1.email || currentSlot1.email.endsWith('@jai.co.id') || currentSlot1.email.endsWith('@jai.local')) {
+  if (
+    data.form_code !== 'ISMS-F-02-00-002' &&
+    (!currentSlot1 || currentSlot1.department?.toLowerCase() === 'departemen pemohon' || !currentSlot1.email || currentSlot1.email.endsWith('@jai.local'))
+  ) {
     if (data.department) {
       const crossDeptMgr = await query<ItFormApprover>(
         `SELECT * FROM it_form_approvers
          WHERE slot_number = 1
            AND is_active = true
            AND lower(trim(department)) = lower(trim($1))
-           AND email IS NOT NULL AND email NOT LIKE '%@jai.co.id' AND email NOT LIKE '%@jai.local'
+           AND email IS NOT NULL AND email NOT LIKE '%@jai.local'
          ORDER BY id DESC LIMIT 1`,
         [data.department]
       )
@@ -711,11 +714,11 @@ export async function createItFormSubmission(data: {
     }
   }
 
-  // Ensure Slot 1 email is deliverable (never a dummy @jai.co.id or @jai.local email)
+  // Ensure Slot 1 email is deliverable (never empty or dummy @jai.local placeholder)
   const finalSlot1 = slotMap.get(1)
-  if (finalSlot1 && (!finalSlot1.email || finalSlot1.email.endsWith('@jai.co.id') || finalSlot1.email.endsWith('@jai.local'))) {
+  if (finalSlot1 && (!finalSlot1.email || finalSlot1.email.endsWith('@jai.local'))) {
     const realAdmin = await query<{ email: string }>(
-      `SELECT email FROM admins WHERE role = 'approver' AND email NOT LIKE '%@jai.co.id' AND email NOT LIKE '%@jai.local' ORDER BY id ASC LIMIT 1`
+      `SELECT email FROM admins WHERE role = 'approver' AND email NOT LIKE '%@jai.local' ORDER BY id ASC LIMIT 1`
     )
     if (realAdmin.rowCount && realAdmin.rows[0]?.email) {
       finalSlot1.email = realAdmin.rows[0].email
@@ -726,7 +729,7 @@ export async function createItFormSubmission(data: {
 
   // Ensure Slot 2 email (IT Admin) is deliverable
   const finalSlot2 = slotMap.get(2)
-  if (finalSlot2 && (!finalSlot2.email || finalSlot2.email.endsWith('@jai.co.id') || finalSlot2.email.endsWith('@jai.local'))) {
+  if (finalSlot2 && (!finalSlot2.email || finalSlot2.email.endsWith('@jai.local'))) {
     finalSlot2.email = 'naufalaqil897@gmail.com'
   }
 
@@ -1172,13 +1175,11 @@ export async function sendItFormApprovalEmail(submissionId: number, stepNumber: 
     const attachments = [{ filename: 'yazaki-logo.jpg', path: logoPath, cid: LOGO_CID }]
 
     await sendMail(settings, {
-      to:
-        currentSig.approver_email.trim().endsWith('@jai.co.id') ||
-        currentSig.approver_email.trim().endsWith('@jai.local')
-          ? stepNumber === 1
-            ? 'culturacefunrun@gmail.com'
-            : 'naufalaqil897@gmail.com'
-          : currentSig.approver_email.trim(),
+      to: currentSig.approver_email.trim().endsWith('@jai.local')
+        ? stepNumber === 1
+          ? 'culturacefunrun@gmail.com'
+          : 'naufalaqil897@gmail.com'
+        : currentSig.approver_email.trim(),
       subject,
       html,
       attachments,

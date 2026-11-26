@@ -39,8 +39,9 @@ export async function GET(request: NextRequest) {
         const picRes = await query<{ dept_name: string }>(
           `SELECT d.name as dept_name FROM pic_approvers p
            JOIN departments d ON d.id = p.department_id
-           WHERE (p.email IS NOT NULL AND lower(trim(p.email)) = lower(trim($1)))
-              OR (p.name IS NOT NULL AND lower(trim(p.name)) = lower(trim($2)))
+           WHERE COALESCE(p.is_visitor_default, false) = false
+             AND ((p.email IS NOT NULL AND lower(trim(p.email)) = lower(trim($1)))
+               OR (p.name IS NOT NULL AND lower(trim(p.name)) = lower(trim($2))))
            LIMIT 1`,
           [admin.email || '', admin.username || '']
         )

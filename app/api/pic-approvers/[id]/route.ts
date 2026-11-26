@@ -35,10 +35,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   try {
-    const existing = await query<{ id: number }>('SELECT id FROM pic_approvers WHERE id = $1', [id])
+    const existing = await query<{ id: number }>('SELECT id FROM pic_approvers WHERE id = $1 AND COALESCE(is_visitor_default, false) = false', [id])
     if (existing.rows.length === 0) return NextResponse.json({ message: 'PIC tidak ditemukan.' }, { status: 404 })
 
-    await query('UPDATE pic_approvers SET name = $1, department_id = $2 WHERE id = $3', [name, departmentId, id])
+    await query('UPDATE pic_approvers SET name = $1, department_id = $2 WHERE id = $3 AND COALESCE(is_visitor_default, false) = false', [name, departmentId, id])
     const result = await query<PicApproverRow>(`SELECT ${SELECT_COLUMNS} FROM ${FROM_CLAUSE} WHERE p.id = $1`, [id])
 
     await logActivity(session, 'update', 'pic_approver', id, `Mengubah PIC Approve "${name}"`)
@@ -58,7 +58,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
   const { id } = await params
   try {
-    const result = await query<{ id: number; name: string }>('DELETE FROM pic_approvers WHERE id = $1 RETURNING id, name', [id])
+    const result = await query<{ id: number; name: string }>('DELETE FROM pic_approvers WHERE id = $1 AND COALESCE(is_visitor_default, false) = false RETURNING id, name', [id])
     if (result.rows.length === 0) return NextResponse.json({ message: 'PIC tidak ditemukan.' }, { status: 404 })
 
     await logActivity(session, 'delete', 'pic_approver', id, `Menghapus PIC Approve "${result.rows[0].name}"`)

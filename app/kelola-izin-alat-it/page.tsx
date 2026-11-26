@@ -85,11 +85,11 @@ export default function KelolaIzinAlatItPage() {
     setItResendingId(sub.id)
     setItResendNotice(null)
     try {
-      const res = await fetch(`/api/it-form-submissions/${sub.id}/resend`, {
+      const res = await fetch(`${API_BASE_PATH}/api/it-form-submissions/${sub.id}/resend`, {
         method: 'POST',
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(data.error || 'Gagal mengirim ulang email.')
+      if (!res.ok) throw new Error(data.error || data.message || 'Gagal mengirim ulang email.')
       setItResendNotice(`Email persetujuan formulir ${sub.request_no} berhasil dikirim ulang ke approver step ${sub.current_step}.`)
     } catch (err: any) {
       alert(err.message || 'Gagal mengirim ulang email.')
@@ -131,7 +131,7 @@ export default function KelolaIzinAlatItPage() {
   const fetchRequests = async () => {
     setLoading(true)
     try {
-      const res = await fetch('/api/it-equipment-requests')
+      const res = await fetch(`${API_BASE_PATH}/api/it-equipment-requests`)
       const data = await res.json()
       if (res.ok && data.requests) {
         setRequests(data.requests)
@@ -146,7 +146,7 @@ export default function KelolaIzinAlatItPage() {
   const fetchItSubmissions = async () => {
     setLoadingItSubmissions(true)
     try {
-      const res = await fetch('/api/it-form-submissions')
+      const res = await fetch(`${API_BASE_PATH}/api/it-form-submissions`)
       const data = await res.json()
       if (res.ok && data.submissions) {
         setItSubmissions(data.submissions)
@@ -173,7 +173,7 @@ export default function KelolaIzinAlatItPage() {
         dns_priority: itIpMode === 'static' ? itDnsPriority.trim() : undefined,
         dns_secondary: itIpMode === 'static' ? itDnsSecondary.trim() : undefined,
       }
-      const res = await fetch(`/api/it-form-submissions/${selectedItSub.id}`, {
+      const res = await fetch(`${API_BASE_PATH}/api/it-form-submissions/${selectedItSub.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ form_data: updates, assigned_ip: itAssignedIp.trim() }),
@@ -218,7 +218,7 @@ export default function KelolaIzinAlatItPage() {
         }
       }
 
-      const res = await fetch(`/api/it-form-submissions/${selectedItSub.id}/sign`, {
+      const res = await fetch(`${API_BASE_PATH}/api/it-form-submissions/${selectedItSub.id}/sign`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -329,7 +329,7 @@ export default function KelolaIzinAlatItPage() {
     const isStep1Manager =
       stageOverride === 'manager' || (!stageOverride && selectedReq.status === 'pending')
     try {
-      const res = await fetch(`/api/it-equipment-requests/${selectedReq.id}/approve`, {
+      const res = await fetch(`${API_BASE_PATH}/api/it-equipment-requests/${selectedReq.id}/approve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -374,7 +374,7 @@ export default function KelolaIzinAlatItPage() {
     setActionLoading(true)
     setActionError('')
     try {
-      const res = await fetch(`/api/it-equipment-requests/${selectedReq.id}/approve`, {
+      const res = await fetch(`${API_BASE_PATH}/api/it-equipment-requests/${selectedReq.id}/approve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -401,7 +401,7 @@ export default function KelolaIzinAlatItPage() {
     setActionLoading(true)
     setActionError('')
     try {
-      const res = await fetch(`/api/it-equipment-requests/${selectedReq.id}/return`, {
+      const res = await fetch(`${API_BASE_PATH}/api/it-equipment-requests/${selectedReq.id}/return`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1104,7 +1104,7 @@ export default function KelolaIzinAlatItPage() {
                             </button>
 
                             <a
-                              href={`/api/it-equipment-requests/${req.id}/pdf`}
+                              href={`${API_BASE_PATH}/api/it-equipment-requests/${req.id}/pdf`}
                               target="_blank"
                               rel="noreferrer"
                               title="Unduh Form PDF"
@@ -1366,7 +1366,7 @@ export default function KelolaIzinAlatItPage() {
                                 <Eye className="size-3" /> Review & Sign
                               </button>
                               <a
-                                href={`/api/it-form-submissions/${sub.id}/pdf`}
+                                href={`${API_BASE_PATH}/api/it-form-submissions/${sub.id}/pdf`}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-secondary rounded-lg transition"
@@ -1849,7 +1849,7 @@ export default function KelolaIzinAlatItPage() {
             <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <a
-                  href={`/api/it-equipment-requests/${selectedReq.id}/pdf`}
+                  href={`${API_BASE_PATH}/api/it-equipment-requests/${selectedReq.id}/pdf`}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition"
@@ -1884,7 +1884,7 @@ export default function KelolaIzinAlatItPage() {
                           selectedReq.approved_by ||
                           'System Security Admin (IT)',
                         approvedAt: selectedReq.it_checked_at || selectedReq.approved_at,
-                        directLink: `${origin}/ijin-masuk-alat-it?token=${selectedReq.token}`,
+                        directLink: `${origin}${API_BASE_PATH}/ijin-masuk-alat-it?token=${selectedReq.token}`,
                       })
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs"
@@ -2232,7 +2232,7 @@ export default function KelolaIzinAlatItPage() {
                     </div>
 
                     <a
-                      href={`/api/it-form-submissions/${selectedItSub.id}/pdf`}
+                      href={`${API_BASE_PATH}/api/it-form-submissions/${selectedItSub.id}/pdf`}
                       target="_blank"
                       rel="noreferrer"
                       className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
@@ -2378,7 +2378,7 @@ export default function KelolaIzinAlatItPage() {
             <div className="p-4 bg-secondary/30 border-t border-border flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <a
-                  href={`/api/it-form-submissions/${selectedItSub.id}/pdf`}
+                  href={`${API_BASE_PATH}/api/it-form-submissions/${selectedItSub.id}/pdf`}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-card border border-border hover:bg-secondary text-foreground text-xs font-semibold transition"
@@ -2412,7 +2412,7 @@ export default function KelolaIzinAlatItPage() {
                         validFrom: selectedItSub.request_date,
                         validUntil: selectedItSub.request_date,
                         approvedBy: username || 'System Security Admin (IT)',
-                        directLink: `${origin}/form-it-esign?token=${selectedItSub.token}`,
+                        directLink: `${origin}${API_BASE_PATH}/form-it-esign?token=${selectedItSub.token}`,
                       })
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs"

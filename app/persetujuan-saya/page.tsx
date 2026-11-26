@@ -155,6 +155,11 @@ export default function PersetujuanSayaPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [decided, setDecided] = useState(0)
 
+  const withBasePath = (target: string) =>
+    target.startsWith('http') || (API_BASE_PATH && (target === API_BASE_PATH || target.startsWith(`${API_BASE_PATH}/`)))
+      ? target
+      : `${API_BASE_PATH}${target}`
+
   const openApprovalModal = (item: Item, action?: 'approve' | 'reject' | null) => {
     if (action === 'reject') {
       if (item.category === 'procedure' && item.token) {
@@ -162,15 +167,15 @@ export default function PersetujuanSayaPage() {
         return
       }
       if (item.category === 'it_form' && item.token) {
-        window.location.href = item.actionUrl || (item.title?.includes('ISMS-F-02-00-002') ? `/registrasi-fingerprint?token=${item.token}` : `/form-it-esign?token=${item.token}`)
+        window.location.href = withBasePath(item.actionUrl || (item.title?.includes('ISMS-F-02-00-002') ? `/registrasi-fingerprint?token=${item.token}` : `/form-it-esign?token=${item.token}`))
         return
       }
       if (item.category === 'special_area' && item.token) {
-        window.location.href = `/persetujuan-area-special?token=${item.token}&action=reject`
+        window.location.href = withBasePath(`/persetujuan-area-special?token=${item.token}&action=reject`)
         return
       }
       if (item.category === 'photo_video' && item.token) {
-        window.location.href = `/konfirmasi-approval?token=${item.token}&action=reject`
+        window.location.href = withBasePath(`/konfirmasi-approval?token=${item.token}&action=reject`)
         return
       }
     }
@@ -189,15 +194,15 @@ export default function PersetujuanSayaPage() {
 
     // Default open detail
     if (item.category === 'it_form') {
-      window.location.href = item.actionUrl || (item.title?.includes('ISMS-F-02-00-002') ? `/registrasi-fingerprint?token=${item.token}` : `/form-it-esign?token=${item.token}`)
+      window.location.href = withBasePath(item.actionUrl || (item.title?.includes('ISMS-F-02-00-002') ? `/registrasi-fingerprint?token=${item.token}` : `/form-it-esign?token=${item.token}`))
       return
     }
     if (item.category === 'special_area') {
-      window.location.href = `/persetujuan-area-special?token=${item.token}`
+      window.location.href = withBasePath(`/persetujuan-area-special?token=${item.token}`)
       return
     }
     if (item.category === 'photo_video') {
-      window.location.href = `/konfirmasi-approval?token=${item.token}`
+      window.location.href = withBasePath(`/konfirmasi-approval?token=${item.token}`)
       return
     }
 
@@ -1117,10 +1122,7 @@ export default function PersetujuanSayaPage() {
                     onClick={() => {
                       if (item.category === 'procedure' && item.token) setReviewModal({ token: item.token, action: null })
                       else if (item.actionUrl) {
-                        const target = item.actionUrl.startsWith('http') || item.actionUrl.startsWith(API_BASE_PATH)
-                          ? item.actionUrl
-                          : `${API_BASE_PATH}${item.actionUrl}`
-                        window.open(target, '_blank')
+                        window.open(withBasePath(item.actionUrl), '_blank')
                       }
                     }}
                   >

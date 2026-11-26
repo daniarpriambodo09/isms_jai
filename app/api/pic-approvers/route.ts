@@ -25,7 +25,7 @@ const FROM_CLAUSE = `pic_approvers p
 // applies across every department (e.g. a general/HQ-level approver).
 export async function GET() {
   try {
-    const result = await query<PicApproverRow>(`SELECT ${SELECT_COLUMNS} FROM ${FROM_CLAUSE} ORDER BY p.name ASC`)
+    const result = await query<PicApproverRow>(`SELECT ${SELECT_COLUMNS} FROM ${FROM_CLAUSE} WHERE COALESCE(p.is_visitor_default, false) = false ORDER BY p.name ASC`)
     return NextResponse.json({ pics: result.rows })
   } catch (error) {
     console.error('[pic-approvers/GET]', error)
@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
     }
 
     const inserted = await query<{ id: number }>(
-      'INSERT INTO pic_approvers (name, department_id) VALUES ($1, $2) RETURNING id',
+      'INSERT INTO pic_approvers (name, department_id, is_visitor_default) VALUES ($1, $2, false) RETURNING id',
       [name, departmentId]
     )
 

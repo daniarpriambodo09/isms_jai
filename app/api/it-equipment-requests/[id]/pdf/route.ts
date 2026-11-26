@@ -4,6 +4,7 @@ import { query } from '@/lib/db'
 import { getAdminFromRequest } from '@/lib/auth'
 import { buildItEquipmentPdf } from '@/lib/it-equipment-pdf'
 import type { ItEquipmentRequest } from '@/lib/it-equipment-shared'
+import { API_BASE_PATH } from '@/lib/config'
 
 export async function GET(
   request: NextRequest,
@@ -11,6 +12,9 @@ export async function GET(
 ) {
   try {
     const { id } = await params
+    if (!/^\d+$/.test(id)) {
+      return NextResponse.json({ error: 'ID pengajuan tidak valid' }, { status: 400 })
+    }
     const { searchParams } = new URL(request.url)
     const token = searchParams.get('token')
 
@@ -43,7 +47,7 @@ export async function GET(
 
     const host = request.headers.get('host') || 'localhost:3000'
     const protocol = request.headers.get('x-forwarded-proto') || 'http'
-    const verifyUrl = `${protocol}://${host}/ijin-masuk-alat-it?token=${reqRecord.token || ''}`
+    const verifyUrl = `${protocol}://${host}${API_BASE_PATH}/ijin-masuk-alat-it?token=${reqRecord.token || ''}`
 
     const pdfBytes = await buildItEquipmentPdf(reqRecord, verifyUrl)
 

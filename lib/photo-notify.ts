@@ -115,9 +115,9 @@ export async function notifyNewPhotoRequest(id: number) {
 
     const approvePath = `${API_BASE_PATH}/konfirmasi-approval?token=${encodeURIComponent(token)}&action=approve`
     const rejectPath = `${API_BASE_PATH}/konfirmasi-approval?token=${encodeURIComponent(token)}&action=reject`
-    const approveUrl = `${base}${API_BASE_PATH}/api/auth/approver-token-login?token=${encodeURIComponent(token)}&next=${encodeURIComponent(approvePath)}`
-    const rejectUrl = `${base}${API_BASE_PATH}/api/auth/approver-token-login?token=${encodeURIComponent(token)}&next=${encodeURIComponent(rejectPath)}`
-    const dashboardUrl = `${base}${API_BASE_PATH}/api/auth/approver-token-login?token=${encodeURIComponent(token)}&next=${encodeURIComponent(`${API_BASE_PATH}/persetujuan-saya`)}`
+    const approveUrl = `${base}/api/auth/approver-token-login?token=${encodeURIComponent(token)}&next=${encodeURIComponent(approvePath)}`
+    const rejectUrl = `${base}/api/auth/approver-token-login?token=${encodeURIComponent(token)}&next=${encodeURIComponent(rejectPath)}`
+    const dashboardUrl = `${base}/api/auth/approver-token-login?token=${encodeURIComponent(token)}&next=${encodeURIComponent(`${API_BASE_PATH}/persetujuan-saya`)}`
 
     const pendingCount = Number((await query<{ n: number }>("SELECT count(*)::int AS n FROM photo_video_requests WHERE status = 'pending' AND request_type = 'internal'")).rows[0]?.n ?? 1)
     const { subject, html } = buildPhotoRequestAdminEmail({

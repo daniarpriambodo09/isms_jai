@@ -62,9 +62,33 @@ export type SheetData = {
   effDateStamp?: { text: string; cells: { page: number; cx: number; baseline: number; h: number; width: number }[] } | null
 }
 
+function parseValidDate(value: string | Date | null | undefined): Date | null {
+  if (!value) return null
+  const d = value instanceof Date ? value : new Date(value)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+export function toJakartaIsoDate(value: string | Date | null | undefined): string | null {
+  const d = parseValidDate(value)
+  if (!d) return null
+  return d.toLocaleDateString('en-CA', { timeZone: APP_TIME_ZONE })
+}
+
+export function latestTimestamp(values: Array<string | Date | null | undefined>): string | null {
+  let latest: Date | null = null
+  for (const val of values) {
+    const d = parseValidDate(val)
+    if (d && (!latest || d.getTime() > latest.getTime())) {
+      latest = d
+    }
+  }
+  return latest ? latest.toISOString() : null
+}
+
 // The approval date as the paper forms take it: day / month / two-digit year (WIB).
-function dateParts(value: string) {
-  const d = new Date(value)
+function dateParts(value: string | Date) {
+  const d = parseValidDate(value)
+  if (!d) return null
   const part = (options: Intl.DateTimeFormatOptions) => d.toLocaleDateString('en-GB', { timeZone: APP_TIME_ZONE, ...options })
   return { dd: part({ day: '2-digit' }), mm: part({ month: '2-digit' }), yy: part({ year: '2-digit' }) }
 }
@@ -73,19 +97,22 @@ function dateParts(value: string) {
 // inside the cell, no ruled line is touched), then day, month and year go
 // before, between and after two slashes drawn at the form's positions — so it
 // reads the same whether or not the stored file still shows the placeholders.
-function drawSlashDate(page: PDFPage, box: { x: number; y: number; w: number; h: number }, slashes: [number, number], value: string, f: PDFFont) {
+function drawSlashDate(page: PDFPage, box: { x: number; y: number; w: number; h: number }, slashes: [number, number], value: string | Date, f: PDFFont) {
+  const parts = dateParts(value)
+  if (!parts) return
   const a = displayedToPdf(page, box.x, box.y)
   const b = displayedToPdf(page, box.x + box.w, box.y + box.h)
   const left = Math.min(a.x, b.x), bottom = Math.min(a.y, b.y)
   const width = Math.abs(b.x - a.x), height = Math.abs(b.y - a.y)
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return
   page.drawRectangle({ x: left, y: bottom, width, height, color: rgb(1, 1, 1), borderWidth: 0 })
-  const size = Math.min(9.5, height * 0.72)
+  const size = Math.max(4, Math.min(9.5, height * 0.72))
   const baseline = bottom + (height - size * 0.72) / 2
   const slashW = f.widthOfTextAtSize('/', size)
   const gap = 2.2
-  const { dd, mm, yy } = dateParts(value)
+  const { dd, mm, yy } = parts
   const [s1, s2] = [left + slashes[0], left + slashes[1]]
-  const put = (text: string, x: number) => page.drawText(text, { x, y: baseline, size, font: f, color: INK })
+  const put = (text: string, x: number) => page.drawText(safe(text), { x, y: baseline, size, font: f, color: INK })
   put('/', s1)
   put('/', s2)
   put(dd, s1 - gap - f.widthOfTextAtSize(dd, size))
@@ -157,12 +184,16 @@ function wrap(font: PDFFont, value: string, maxWidth: number, size: number): str
   return lines.length ? lines : ['-']
 }
 
-function fmtDate(value: string) {
-  return new Date(value).toLocaleDateString('id-ID', { timeZone: APP_TIME_ZONE, day: '2-digit', month: 'short', year: 'numeric' })
+function fmtDate(value: string | Date | null | undefined) {
+  const d = parseValidDate(value)
+  if (!d) return '-'
+  return d.toLocaleDateString('id-ID', { timeZone: APP_TIME_ZONE, day: '2-digit', month: 'short', year: 'numeric' })
 }
 
-function fmtTime(value: string) {
-  return new Date(value).toLocaleTimeString('id-ID', { timeZone: APP_TIME_ZONE, hour: '2-digit', minute: '2-digit' })
+function fmtTime(value: string | Date | null | undefined) {
+  const d = parseValidDate(value)
+  if (!d) return '-'
+  return d.toLocaleTimeString('id-ID', { timeZone: APP_TIME_ZONE, hour: '2-digit', minute: '2-digit' })
 }
 
 export async function buildProcedureSignedPdf(data: SheetData): Promise<Uint8Array> {
@@ -175,7 +206,8 @@ export async function buildProcedureSignedPdf(data: SheetData): Promise<Uint8Arr
   let originalPages = 0
   let mergeError = false
   try {
-    const source = await PDFDocument.load(await readFile(path.join(STORAGE_ROOT, data.filePath)), { ignoreEncryption: true })
+    const cleanPath = data.filePath.replace(/^\/+/, '')
+    const source = await PDFDocument.load(await readFile(path.join(STORAGE_ROOT, cleanPath)), { ignoreEncryption: true })
     const copied = await pdf.copyPages(source, source.getPageIndices())
     copied.forEach((page) => pdf.addPage(page))
     originalPages = copied.length
@@ -324,7 +356,19 @@ export async function buildProcedureSignedPdf(data: SheetData): Promise<Uint8Arr
   for (const step of data.steps) {
     if (step.status !== 'approved' || !step.verificationCode) continue
     // Every placement of this role (an approver may sign in several spots).
-    const placements = (data.slots ?? []).filter((s) => s.role_code === step.roleCode && s.page < originalPages)
+    const placements = (data.slots ?? []).filter(
+      (s) =>
+        s.role_code === step.roleCode &&
+        Number.isInteger(s.page) &&
+        s.page >= 0 &&
+        s.page < originalPages &&
+        Number.isFinite(s.x) &&
+        Number.isFinite(s.y) &&
+        Number.isFinite(s.w) &&
+        Number.isFinite(s.h) &&
+        s.w > 0 &&
+        s.h > 0
+    )
     if (placements.length === 0) continue
     const dataUrl = await QRCode.toDataURL(`${data.verifyBase}${step.verificationCode}`, { margin: 1, width: 320, errorCorrectionLevel: 'M' })
     const img = await pdf.embedPng(Buffer.from(dataUrl.split(',')[1], 'base64'))
@@ -334,21 +378,25 @@ export async function buildProcedureSignedPdf(data: SheetData): Promise<Uint8Arr
       const b = displayedToPdf(target, slot.x + slot.w, slot.y + slot.h)
       const left = Math.min(a.x, b.x), right = Math.max(a.x, b.x)
       const bottom = Math.min(a.y, b.y), top = Math.max(a.y, b.y)
+      if (!Number.isFinite(left) || !Number.isFinite(right) || !Number.isFinite(bottom) || !Number.isFinite(top)) continue
       const upright = (((target.getRotation().angle % 360) + 360) % 360) === 0
       // Leave room for the code line under the QR when the box is tall enough.
       const labelH = upright && top - bottom > 46 ? 7 : 0
       const size = Math.max(12, Math.min(right - left, top - bottom - labelH) * 0.94)
+      if (!Number.isFinite(size) || size <= 0) continue
       const qrX = left + (right - left - size) / 2
       const qrY = bottom + labelH + (top - bottom - labelH - size) / 2
       // A placement can be the approval date alone (slot.noQr): no QR drawn there.
       if (!slot.noQr) target.drawImage(img, { x: qrX, y: qrY, width: size, height: size })
       if (labelH && !slot.noQr) {
-        const label = step.verificationCode
-        const fs = Math.min(5.5, (right - left) / (label.length * 0.55))
-        target.drawText(label, { x: left + (right - left - font.widthOfTextAtSize(label, fs)) / 2, y: bottom + 1.5, size: fs, font, color: MUTED })
+        const label = safe(step.verificationCode)
+        const fs = Math.max(3, Math.min(5.5, (right - left) / Math.max(1, label.length * 0.55)))
+        if (Number.isFinite(fs) && fs > 0) {
+          target.drawText(label, { x: left + (right - left - font.widthOfTextAtSize(label, fs)) / 2, y: bottom + 1.5, size: fs, font, color: MUTED })
+        }
       }
       // Approval date in the same row's TANGGAL cell, when a box is set for it.
-      if (slot.date && step.decidedAt) {
+      if (slot.date && step.decidedAt && Number.isFinite(slot.date.x) && Number.isFinite(slot.date.y) && slot.date.w > 0 && slot.date.h > 0) {
         if (data.dateSlashes && upright) drawSlashDate(target, slot.date, data.dateSlashes, step.decidedAt, font)
         else drawDisplayedText(target, slot.date, fmtDate(step.decidedAt), font)
       }
@@ -359,7 +407,8 @@ export async function buildProcedureSignedPdf(data: SheetData): Promise<Uint8Arr
   //     area stays inside the cell (narrower than the box, about one text line
   //     tall), so no ruled line is touched.
   for (const cell of data.initials ?? []) {
-    if (cell.page >= originalPages) continue
+    if (!Number.isInteger(cell.page) || cell.page < 0 || cell.page >= originalPages) continue
+    if (![cell.cx, cell.baseline, cell.h, cell.column].every(Number.isFinite) || cell.h <= 0 || cell.column <= 0) continue
     const target = pdf.getPage(cell.page)
     if ((((target.getRotation().angle % 360) + 360) % 360) !== 0) continue
     const cb = target.getCropBox()
@@ -367,6 +416,7 @@ export async function buildProcedureSignedPdf(data: SheetData): Promise<Uint8Arr
     const width = cell.column * cb.width * 0.84
     const centre = cb.x + cell.cx * cb.width
     const baseline = cb.y + (1 - cell.baseline) * cb.height
+    if (width <= 0 || textH <= 0) continue
     target.drawRectangle({ x: centre - width / 2, y: baseline - textH * 0.3, width, height: textH * 1.3, color: rgb(1, 1, 1), borderWidth: 0 })
     if (!cell.text) continue
     const label = safe(cell.text)
@@ -376,7 +426,8 @@ export async function buildProcedureSignedPdf(data: SheetData): Promise<Uint8Arr
 
   // 3c) The header's "Eff. Date": the day the document took effect (its last approval).
   for (const cell of data.effDateStamp?.cells ?? []) {
-    if (cell.page >= originalPages) continue
+    if (!Number.isInteger(cell.page) || cell.page < 0 || cell.page >= originalPages) continue
+    if (![cell.cx, cell.baseline, cell.h, cell.width].every(Number.isFinite) || cell.h <= 0 || cell.width <= 0) continue
     const target = pdf.getPage(cell.page)
     if ((((target.getRotation().angle % 360) + 360) % 360) !== 0) continue
     const cb = target.getCropBox()

@@ -32,14 +32,16 @@ interface PDFViewerProps {
  *   scrolling column.
  */
 export default function PDFViewer({ filePath, fileName, sourceUrl }: PDFViewerProps) {
-  const [blobUrl, setBlobUrl]   = useState<string | null>(null);
-  const [pdf, setPdf]           = useState<PDFDocumentProxy | null>(null);
-  const [ratios, setRatios]     = useState<number[]>([]);
-  const [loading, setLoading]   = useState(true);
-  const [error, setError]       = useState(false);
-  const blobRef                 = useRef<string | null>(null);
-  const scrollRef               = useRef<HTMLDivElement>(null);
-  const pageRefs                = useRef<(HTMLDivElement | null)[]>([]);
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
+  const [ratios, setRatios] = useState<number[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [errorDetail, setErrorDetail] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
+  const blobRef = useRef<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,14 +51,26 @@ export default function PDFViewer({ filePath, fileName, sourceUrl }: PDFViewerPr
       try {
         setLoading(true);
         setError(false);
+        setErrorDetail(null);
         setPdf(null);
 
         // Strip leading slash jika ada, karena API serve menambahkan prefix sendiri
         const cleanPath = filePath.startsWith('/') ? filePath.slice(1) : filePath;
         const encodedPath = encodeURIComponent(cleanPath);
 
-        const res = await fetch(sourceUrl ?? `${API_BASE_PATH}/api/files/serve?path=${encodedPath}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const res = await fetch(sourceUrl ?? `${API_BASE_PATH}/api/files/serve?path=${encodedPath}`, {
+          cache: 'no-store',
+          credentials: 'include',
+        });
+        if (!res.ok) {
+          let detail = `HTTP ${res.status}`;
+          try {
+            const body = await res.json();
+            if (body?.message) detail = String(body.message);
+            else if (body?.error) detail = String(body.error);
+          } catch { /* ignore non-JSON error */ }
+          throw new Error(detail);
+        }
 
         const blob = await res.blob();
         if (cancelled) return;
@@ -79,7 +93,10 @@ export default function PDFViewer({ filePath, fileName, sourceUrl }: PDFViewerPr
         setBlobUrl(url);
       } catch (err) {
         console.error('PDFViewer: gagal memuat blob', err);
-        if (!cancelled) setError(true);
+        if (!cancelled) {
+          setError(true);
+          setErrorDetail(err instanceof Error && err.message ? err.message : null);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -96,7 +113,7 @@ export default function PDFViewer({ filePath, fileName, sourceUrl }: PDFViewerPr
         blobRef.current = null;
       }
     };
-  }, [filePath, sourceUrl]);
+  }, [filePath, sourceUrl, retryKey]);
 
   if (loading) {
     return (
@@ -115,10 +132,20 @@ export default function PDFViewer({ filePath, fileName, sourceUrl }: PDFViewerPr
               d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
           </svg>
         </div>
-        <div className="text-center">
+        <div className="text-center px-4">
           <p className="text-slate-700 font-medium mb-1">Gagal memuat PDF</p>
           <p className="text-slate-500 text-sm">File tidak dapat ditampilkan di browser</p>
+          {errorDetail && (
+            <p className="text-slate-400 text-xs mt-1">{errorDetail}</p>
+          )}
         </div>
+        <button
+          type="button"
+          onClick={() => setRetryKey((k) => k + 1)}
+          className="px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+        >
+          Muat ulang
+        </button>
       </div>
     );
   }

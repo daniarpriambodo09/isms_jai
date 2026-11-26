@@ -127,7 +127,7 @@ export function GuestLinksAdminPanel({
       validUntil: item.visit_end_date,
       approvedBy: item.approved_by || 'System Security Admin (IT)',
       approvedAt: item.approved_at,
-      directLink: `${origin}/tamu-it/${item.link_code}`,
+      directLink: `${origin}${API_BASE_PATH}/tamu-it/${item.link_code}`,
     })
   }
 

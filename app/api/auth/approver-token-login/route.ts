@@ -121,7 +121,11 @@ export async function GET(request: NextRequest) {
     let targetUrl: URL
     if (nextParam) {
       if (nextParam.startsWith('/') && !nextParam.startsWith('//')) {
-        targetUrl = new URL(nextParam, request.url)
+        const normalizedNext =
+          API_BASE_PATH && nextParam !== API_BASE_PATH && !nextParam.startsWith(`${API_BASE_PATH}/`)
+            ? `${API_BASE_PATH}${nextParam}`
+            : nextParam
+        targetUrl = new URL(normalizedNext, request.url)
       } else if (nextParam.startsWith(request.nextUrl.origin)) {
         targetUrl = new URL(nextParam)
       } else {

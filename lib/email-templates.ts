@@ -1056,7 +1056,11 @@ export function buildProcedureResultEmail(data: ProcedureResultEmailData): { sub
   const approvedCount = data.steps.filter((s) => s.status === 'approved').length
   const req = data.revisionRequest ?? null
   const noteCount = req ? (req.general ? 1 : 0) + req.pins.length : 0
-  const lastDecision = data.steps.filter((s) => s.decidedAt).map((s) => s.decidedAt as string).sort().pop() ?? null
+  const lastDecision = data.steps
+    .filter((s) => s.decidedAt)
+    .map((s) => s.decidedAt as string)
+    .sort((a, b) => new Date(a).getTime() - new Date(b).getTime())
+    .pop() ?? null
   const skipped = data.steps.filter((s) => s.status === 'cancelled' || s.status === 'waiting').length
 
   // 1) Status banner — the whole story in two lines.

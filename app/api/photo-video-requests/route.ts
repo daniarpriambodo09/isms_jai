@@ -249,7 +249,7 @@ export async function POST(request: NextRequest) {
 
       const rawPicId = Number(body.picApproveId)
       if (Number.isInteger(rawPicId) && rawPicId > 0) {
-        const picCheck = await query<{ id: number }>(`SELECT id FROM pic_approvers WHERE id = $1`, [rawPicId])
+        const picCheck = await query<{ id: number }>(`SELECT id FROM pic_approvers WHERE id = $1 AND COALESCE(is_visitor_default, false) = false`, [rawPicId])
         if (picCheck.rows.length > 0) {
           picApproveId = rawPicId
         }
@@ -276,15 +276,6 @@ export async function POST(request: NextRequest) {
         picApproveId = visitorPic.rows[0].id
         visitorApproverName = visitorPic.rows[0].full_name || visitorPic.rows[0].name || 'Teguh Sunjoyo'
         visitorApproverTitle = visitorPic.rows[0].title || 'Information Assets Administrator'
-      } else {
-        const anyPic = await query<{ id: number; full_name: string | null; name: string; title: string | null }>(
-          `SELECT id, full_name, name, title FROM pic_approvers ORDER BY id ASC LIMIT 1`
-        )
-        if (anyPic.rows.length > 0) {
-          picApproveId = anyPic.rows[0].id
-          visitorApproverName = anyPic.rows[0].full_name || anyPic.rows[0].name || 'Teguh Sunjoyo'
-          visitorApproverTitle = anyPic.rows[0].title || 'Information Assets Administrator'
-        }
       }
     }
 

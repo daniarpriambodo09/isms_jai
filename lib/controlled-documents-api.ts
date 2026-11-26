@@ -16,6 +16,7 @@ import { logActivity } from '@/lib/activity-log'
 import { adoptOverridesAsDefaults, currentStepsFor, defaultReviewRoles, ensureApprovalSchema, historyCounts, missingEmailMessage, overridesKey, parseApproverOverrides, type ApproverOverrides, normalizeRoleCodes, rolesWithoutEmail, slotCounts, startApprovalCycle, verifyBaseUrl } from '@/lib/procedure-approval'
 import { DOC_KIND_INFO, type DocKind } from '@/lib/document-kinds'
 import { parseOrderedIds } from '@/lib/ordered-ids'
+import { APP_TIME_ZONE } from '@/lib/config'
 
 type DocumentRow = {
   id: number
@@ -59,8 +60,15 @@ function parseNote(raw: FormDataEntryValue | null) {
 
 function toIsoDateStr(val: unknown): string | null {
   if (!val) return null
-  if (val instanceof Date) return val.toISOString().slice(0, 10)
+  if (val instanceof Date) {
+    return Number.isNaN(val.getTime()) ? null : val.toLocaleDateString('en-CA', { timeZone: APP_TIME_ZONE })
+  }
   const str = String(val).trim()
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str
+  const parsed = new Date(str)
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toLocaleDateString('en-CA', { timeZone: APP_TIME_ZONE })
+  }
   return str.length >= 10 ? str.slice(0, 10) : str
 }
 
@@ -184,8 +192,8 @@ export function documentHandlers(kind: DocKind) {
           [kind, controlNo.trim().toUpperCase(), title.trim(), elfDate, filePath, roles, note, revision, reviewPath, JSON.stringify(overrides), reviewRoles]
         )).rows[0]
       } catch (error) {
-        await deleteDocumentFile(filePath).catch(() => {})
-        if (reviewPath) await deleteDocumentFile(reviewPath).catch(() => {})
+        await deleteDocumentFile(filePath).catch(() => { })
+        if (reviewPath) await deleteDocumentFile(reviewPath).catch(() => { })
         if (isUniqueViolation(error)) return duplicate()
         throw error
       }
@@ -305,8 +313,8 @@ export function documentHandlers(kind: DocKind) {
           [controlNo.trim().toUpperCase(), title.trim(), elfDate, newFilePath, id, revision, roles, note, kind, removeReview, newReviewPath, JSON.stringify(overrides), reviewRoles]
         )).rows[0]
       } catch (error) {
-        if (newFilePath) await deleteDocumentFile(newFilePath).catch(() => {})
-        if (newReviewPath) await deleteDocumentFile(newReviewPath).catch(() => {})
+        if (newFilePath) await deleteDocumentFile(newFilePath).catch(() => { })
+        if (newReviewPath) await deleteDocumentFile(newReviewPath).catch(() => { })
         if (isUniqueViolation(error)) return duplicate()
         throw error
       }
@@ -314,7 +322,7 @@ export function documentHandlers(kind: DocKind) {
       // A Form Review replaced or taken off: its old file goes (it has no version history,
       // and the signing restarts on the new one).
       if ((newReviewPath || removeReview) && before.review_form_path && before.review_form_path !== updated.review_form_path) {
-        await deleteDocumentFile(before.review_form_path).catch(() => {})
+        await deleteDocumentFile(before.review_form_path).catch(() => { })
       }
 
       // The replaced file is kept as an earlier version, so a fix can be
@@ -420,8 +428,8 @@ export function documentHandlers(kind: DocKind) {
       }
 
       await deleteDocumentFile(result.rows[0].file_path)
-      if (result.rows[0].review_form_path) await deleteDocumentFile(result.rows[0].review_form_path).catch(() => {})
-      for (const v of versions) await deleteDocumentFile(v.file_path).catch(() => {})
+      if (result.rows[0].review_form_path) await deleteDocumentFile(result.rows[0].review_form_path).catch(() => { })
+      for (const v of versions) await deleteDocumentFile(v.file_path).catch(() => { })
       await logActivity(session, 'delete', 'procedure_document', id, `Menghapus ${info.label} "${result.rows[0].title}"`)
       return NextResponse.json({ message: 'Dokumen dihapus.' })
     } catch (error) {

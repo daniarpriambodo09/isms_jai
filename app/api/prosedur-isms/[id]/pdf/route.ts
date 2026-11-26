@@ -12,14 +12,17 @@ import { approverInitials, autoPlaceSlots, currentStepsFor, ensureApprovalSchema
 import { detectDefaultSlots, detectEffDateCells, detectInitials, detectReviewFormLayout } from '@/lib/auto-slots'
 import { reviewBoxesForRoles } from '@/lib/review-form'
 import { getAdminFromRequest, getIsmsAdminFromRequest } from '@/lib/auth'
-import { buildProcedureSignedPdf } from '@/lib/procedure-esign-pdf'
+import { buildProcedureSignedPdf, latestTimestamp, toJakartaIsoDate } from '@/lib/procedure-esign-pdf'
 import { docKindInfo, type DocKind } from '@/lib/document-kinds'
 import { REVIEW_DATE_SLASHES } from '@/lib/review-form-pdf'
 
 // 07-Jul-26 — the way the header writes its "Tanggal" (WIB).
 const HEADER_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-function headerDate(value: string) {
-  const [y, m, d] = new Date(value).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }).split('-')
+
+function headerDate(value: string | Date | null | undefined): string {
+  const iso = toJakartaIsoDate(value)
+  if (!iso) return ''
+  const [y, m, d] = iso.split('-')
   return `${d}-${HEADER_MONTHS[Number(m) - 1]}-${y.slice(2)}`
 }
 
@@ -31,14 +34,23 @@ type Row = { id: number; kind: string; control_no: string; title: string; revisi
 // each QR in the form's own box (Prepared / Checked / Approval), measured on
 // this copy of the form; one whose box isn't found goes to the default spot.
 async function reviewFormSlots(filePath: string, roles: { code: string; title: string }[]) {
-  const layout = await detectReviewFormLayout(filePath)
+  const layout = await detectReviewFormLayout(filePath).catch((error) => {
+    console.error('[prosedur-isms/pdf] reviewFormLayout', (error as Error).message)
+    return null
+  })
   const boxes = reviewBoxesForRoles(roles)
   const found = roles.flatMap((role, i) => {
     const spot = boxes[i] ? layout?.slots[boxes[i]!] : undefined
     return spot ? [{ ...spot, role_code: role.code }] : []
   })
   const missing = roles.filter((role) => !found.some((slot) => slot.role_code === role.code)).map((role) => role.code)
-  return { slots: [...found, ...await detectDefaultSlots(filePath, missing)], dateSlashes: layout?.dateSlashes ?? null }
+  const fallback = missing.length
+    ? await detectDefaultSlots(filePath, missing).catch((error) => {
+        console.error('[prosedur-isms/pdf] reviewFormDefaultSlots', (error as Error).message)
+        return []
+      })
+    : []
+  return { slots: [...found, ...fallback], dateSlashes: layout?.dateSlashes ?? null }
 }
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -85,10 +97,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     // The header's empty "Eff. Date" gets the day the last approver signed, once everyone has.
     // (Not on a Form Review: its dates are the form's own.)
     const lastSigned = doc.kind === 'review_form' || reviewPart ? null : preview ? new Date().toISOString() : doc.approval_status === 'approved'
-      ? steps.map((s) => s.decided_at).filter((at): at is string => !!at).sort().pop() ?? null
+      ? latestTimestamp(steps.map((s) => s.decided_at))
       : null
-    const effDateStamp = lastSigned
-      ? { text: headerDate(lastSigned), cells: await detectEffDateCells(doc.file_path).catch((error) => { console.error('[prosedur-isms/pdf] eff date', (error as Error).message); return [] }) }
+    const effDateText = lastSigned ? headerDate(lastSigned) : ''
+    const effDateStamp = effDateText
+      ? { text: effDateText, cells: await detectEffDateCells(doc.file_path).catch((error) => { console.error('[prosedur-isms/pdf] eff date', (error as Error).message); return [] }) }
       : null
     // The Form Review is signed by its own positions (Prepared / Checked / Approval); a form
     // attached before it had them was signed by the document's approvers.
@@ -99,7 +112,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       controlNo: doc.control_no,
       title: doc.title,
       revision: doc.revision,
-      effDate: (doc.approval_status === 'approved' && lastSigned) ? lastSigned.slice(0, 10) : doc.elf_date,
+      effDate: (doc.approval_status === 'approved' && lastSigned && toJakartaIsoDate(lastSigned)) || doc.elf_date,
       filePath: reviewPart ? doc.review_form_path! : doc.file_path,
       status: preview ? 'approved' : doc.approval_status,
       steps: steps.map((s) => preview

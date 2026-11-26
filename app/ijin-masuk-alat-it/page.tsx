@@ -440,7 +440,7 @@ function FormContent() {
 
   const copyTrackingLink = async () => {
     if (!submittedReq?.token) return
-    const url = `${window.location.origin}/ijin-masuk-alat-it?token=${submittedReq.token}`
+    const url = `${window.location.origin}${API_BASE_PATH}/ijin-masuk-alat-it?token=${submittedReq.token}`
     const ok = await copyText(url)
     if (ok) {
       setCopiedLink(true)
@@ -1967,7 +1967,7 @@ function FormContent() {
                                 <button
                                   type="button"
                                   onClick={async () => {
-                                    const url = `${window.location.origin}/ijin-masuk-alat-it?token=${req.token}`
+                                    const url = `${window.location.origin}${API_BASE_PATH}/ijin-masuk-alat-it?token=${req.token}`
                                     const ok = await copyText(url)
                                     if (ok) {
                                       setHistoryCopiedId(req.id)

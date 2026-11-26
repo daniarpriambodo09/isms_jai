@@ -310,7 +310,7 @@ function FormItContent() {
   // Redirect if someone asks for Fingerprint on this IT page
   useEffect(() => {
     if (formCodeQuery === 'ISMS-F-02-00-002') {
-      window.location.href = '/registrasi-fingerprint'
+      window.location.href = `${API_BASE_PATH}/registrasi-fingerprint`
     }
   }, [formCodeQuery])
 
@@ -662,7 +662,7 @@ function FormItContent() {
       const data = await res.json()
       if (res.ok && data.submission) {
         if (data.submission.form_code === 'ISMS-F-02-00-002') {
-          window.location.href = `/registrasi-fingerprint?token=${encodeURIComponent(tok)}`
+          window.location.href = `${API_BASE_PATH}/registrasi-fingerprint?token=${encodeURIComponent(tok)}`
           return
         }
         setSubmissionResult(data.submission)
@@ -825,7 +825,7 @@ function FormItContent() {
 
   const copyShareLink = async () => {
     if (!submissionResult) return
-    const url = `${window.location.origin}/form-it-esign?token=${submissionResult.token}`
+    const url = `${window.location.origin}${API_BASE_PATH}/form-it-esign?token=${submissionResult.token}`
     await copyText(url)
     setCopiedLink(true)
     setTimeout(() => setCopiedLink(false), 2500)

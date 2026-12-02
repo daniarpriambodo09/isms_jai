@@ -22,7 +22,7 @@ Struktur database dikelola lewat migrasi dan **diperbarui otomatis saat aplikasi
 lihat [db/README.md](db/README.md). Di server, jalankan `npm run setup:server` sekali;
 setelah itu cukup `git pull` (install, build, restart, dan update database berjalan otomatis).
 
-**Backup:** `npm run backup:schedule` sekali di server (backup harian database + `storage/`),
+**Backup (opsional/manual):** `npm run backup` jika ingin membuat backup manual database + `storage/`,
 sebaiknya dengan `BACKUP_DIR` di disk lain — lihat [db/README.md](db/README.md#backup-wajib-di-server).
 
 ## Tests

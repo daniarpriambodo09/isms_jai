@@ -64,14 +64,12 @@ Database dan file upload (`storage/`) **hanya ada di server** — tidak ada di
 GitHub. Satu perintah membuat backup lengkap:
 
 ```bash
-npm run backup            # sekali jalan, sekarang
-npm run backup:schedule   # Windows: daftarkan Task Scheduler "ISMS Portal Backup" tiap hari 02:00
-npm run backup:schedule -- 23:30   # jam lain
+npm run backup            # sekali jalan, sekarang (manual)
 ```
 
 Hasilnya `backups/isms-YYYYMMDD-HHMMSS/` berisi `database.dump` (pg_dump format
 custom), salinan `storage/`, dan `manifest.json`. Hanya 14 backup terbaru yang
-disimpan (`BACKUP_KEEP`). Log jadwal: `backups/backup.log`.
+disimpan (`BACKUP_KEEP`).
 
 **Simpan di disk lain / share jaringan** — kalau disk server rusak, backup di
 disk yang sama ikut hilang. Atur di `.env.local`:

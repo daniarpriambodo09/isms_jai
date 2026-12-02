@@ -1111,56 +1111,6 @@ export default function GuestItCombinedFormPage() {
                       </div>
 
                       <div>
-                        <label htmlFor={`eq-brand-${idx}`} className={labelClass}>
-                          Merk / Produsen <span className="text-destructive">*</span>
-                        </label>
-                        <input
-                          id={`eq-brand-${idx}`}
-                          name={`brand_${idx}`}
-                          type="text"
-                          required
-                          enterKeyHint="next"
-                          value={item.brand}
-                          onChange={(e) => handleItemChange(idx, 'brand', e.target.value)}
-                          placeholder="Lenovo / Dell / HP"
-                          className={inputClass}
-                        />
-                      </div>
-
-                      <div>
-                        <label htmlFor={`eq-model-${idx}`} className={labelClass}>
-                          Model / Tipe
-                        </label>
-                        <input
-                          id={`eq-model-${idx}`}
-                          name={`model_${idx}`}
-                          type="text"
-                          enterKeyHint="next"
-                          value={item.model}
-                          onChange={(e) => handleItemChange(idx, 'model', e.target.value)}
-                          placeholder="ThinkPad X1 / Latitude"
-                          className={inputClass}
-                        />
-                      </div>
-
-                      <div>
-                        <label htmlFor={`eq-serial-${idx}`} className={labelClass}>
-                          Serial Number (S/N) <span className="text-destructive">*</span>
-                        </label>
-                        <input
-                          id={`eq-serial-${idx}`}
-                          name={`serial_no_${idx}`}
-                          type="text"
-                          required
-                          enterKeyHint="next"
-                          value={item.serial_no}
-                          onChange={(e) => handleItemChange(idx, 'serial_no', e.target.value)}
-                          placeholder="PF-3X982A"
-                          className={inputClass}
-                        />
-                      </div>
-
-                      <div>
                         <label htmlFor={`eq-id-${idx}`} className={labelClass}>
                           No. Identifikasi / Asset <span className="text-destructive">*</span>
                         </label>

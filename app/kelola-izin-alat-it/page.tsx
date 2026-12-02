@@ -98,6 +98,8 @@ export default function KelolaIzinAlatItPage() {
     }
   }
   const [loading, setLoading] = useState(true)
+  const [guestLinksRefreshSignal, setGuestLinksRefreshSignal] = useState(0)
+  const [guestLinksLoading, setGuestLinksLoading] = useState(false)
   const [activeTab, setActiveTab] = useState<'all' | 'pending' | 'approved' | 'returned' | 'rejected' | 'overdue'>('all')
   const [searchQuery, setSearchQuery] = useState('')
 
@@ -131,7 +133,7 @@ export default function KelolaIzinAlatItPage() {
   const fetchRequests = async () => {
     setLoading(true)
     try {
-      const res = await fetch(`${API_BASE_PATH}/api/it-equipment-requests`)
+      const res = await fetch(`${API_BASE_PATH}/api/it-equipment-requests`, { cache: 'no-store' })
       const data = await res.json()
       if (res.ok && data.requests) {
         setRequests(data.requests)
@@ -146,7 +148,7 @@ export default function KelolaIzinAlatItPage() {
   const fetchItSubmissions = async () => {
     setLoadingItSubmissions(true)
     try {
-      const res = await fetch(`${API_BASE_PATH}/api/it-form-submissions`)
+      const res = await fetch(`${API_BASE_PATH}/api/it-form-submissions`, { cache: 'no-store' })
       const data = await res.json()
       if (res.ok && data.submissions) {
         setItSubmissions(data.submissions)
@@ -688,11 +690,12 @@ export default function KelolaIzinAlatItPage() {
               onClick={() => {
                 fetchRequests()
                 fetchItSubmissions()
+                setGuestLinksRefreshSignal((n) => n + 1)
               }}
-              disabled={loading || loadingItSubmissions}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90 transition"
+              disabled={loading || loadingItSubmissions || guestLinksLoading}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90 transition cursor-pointer disabled:opacity-60"
             >
-              <RefreshCw className={`size-3.5 ${loading || loadingItSubmissions ? 'animate-spin' : ''}`} /> Muat Ulang
+              <RefreshCw className={`size-3.5 ${loading || loadingItSubmissions || guestLinksLoading ? 'animate-spin' : ''}`} /> Muat Ulang
             </button>
           </div>
         </div>
@@ -889,6 +892,8 @@ export default function KelolaIzinAlatItPage() {
       {mainSection === 'guest_links' ? (
         <GuestLinksAdminPanel
           defaultApproverName={username || 'Admin IT'}
+          refreshSignal={guestLinksRefreshSignal}
+          onLoadingChange={setGuestLinksLoading}
           onDataChanged={() => {
             fetchRequests()
             fetchItSubmissions()
@@ -1568,12 +1573,15 @@ export default function KelolaIzinAlatItPage() {
                     <div key={idx} className="p-3 bg-white flex items-start justify-between">
                       <div>
                         <div className="font-bold text-slate-900">{it.equipment_type}</div>
-                        <div className="text-slate-600 mt-0.5">
-                          Merk: <span className="font-medium">{it.brand || '-'}</span> | Model:{' '}
-                          <span className="font-medium">{it.model || '-'}</span>
-                        </div>
+                        {(it.brand || it.model) && (
+                          <div className="text-slate-600 mt-0.5">
+                            Merk: <span className="font-medium">{it.brand || '-'}</span> | Model:{' '}
+                            <span className="font-medium">{it.model || '-'}</span>
+                          </div>
+                        )}
                         <div className="text-slate-500 font-mono text-[11px] mt-0.5">
-                          Serial No: {it.serial_no || '-'} {it.id_no ? `| ID Tag: ${it.id_no}` : ''}
+                          {it.serial_no ? `Serial No: ${it.serial_no} | ` : ''}
+                          {it.id_no ? `ID Tag / Nama Alat: ${it.id_no}` : ''}
                         </div>
                       </div>
                     </div>

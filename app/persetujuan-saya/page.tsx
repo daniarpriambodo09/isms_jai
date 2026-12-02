@@ -194,7 +194,7 @@ export default function PersetujuanSayaPage() {
 
     // Default open detail
     if (item.category === 'it_form') {
-      window.location.href = withBasePath(item.actionUrl || (item.title?.includes('ISMS-F-02-00-002') ? `/registrasi-fingerprint?token=${item.token}` : `/form-it-esign?token=${item.token}`))
+      window.location.href = withBasePath(item.title?.includes('ISMS-F-02-00-002') ? `/registrasi-fingerprint?token=${item.token}` : `/form-it-esign?token=${item.token}`)
       return
     }
     if (item.category === 'special_area') {
@@ -961,7 +961,7 @@ export default function PersetujuanSayaPage() {
                             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                               {isItForm ? (
                                 <Link
-                                  href={item.actionUrl || (item.title?.includes('ISMS-F-02-00-002') ? `/registrasi-fingerprint?token=${item.token}` : `/form-it-esign?token=${item.token}`)}
+                                  href={item.title?.includes('ISMS-F-02-00-002') ? `/registrasi-fingerprint?token=${item.token}` : `/form-it-esign?token=${item.token}`}
                                   className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"
                                 >
                                   <Maximize2 className="size-3.5" />
@@ -1055,6 +1055,65 @@ export default function PersetujuanSayaPage() {
               })}
             </div>
           )}
+
+          {/* Tampilkan antrean yang belum giliran (termasuk Form IT yang masih menunggu IAA/Manager) langsung di list utama */}
+          {(() => {
+            const qTerm = searchQuery.trim().toLowerCase()
+            const queuedPreview = data.queued.filter((item) => {
+              const cat = item.category ?? 'procedure'
+              if (categoryFilter !== 'all' && cat !== categoryFilter) return false
+              if (!qTerm) return true
+              return (
+                (item.title || '').toLowerCase().includes(qTerm) ||
+                (item.controlNo || '').toLowerCase().includes(qTerm) ||
+                (item.applicantName || '').toLowerCase().includes(qTerm) ||
+                (item.department || '').toLowerCase().includes(qTerm)
+              )
+            })
+            if (queuedPreview.length === 0) return null
+            return (
+              <div className="rounded-3xl border border-border bg-card shadow-sm overflow-hidden">
+                <div className="flex items-center gap-2 border-b border-border bg-amber-500/5 px-5 py-3.5">
+                  <Hourglass className="size-4 text-amber-600 dark:text-amber-400" />
+                  <p className="portal-eyebrow text-amber-800 dark:text-amber-300">
+                    Antrean Belum Giliran Anda (Menunggu Tahap Sebelumnya)
+                  </p>
+                  <span className="ml-auto rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-800 dark:text-amber-300">
+                    {queuedPreview.length}
+                  </span>
+                </div>
+                <ul className="divide-y divide-border">
+                  {queuedPreview.map((item) => (
+                    <li key={item.stepId} className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <WhatBadge item={item} />
+                        <p className="mt-1.5 font-semibold text-foreground">{item.title}</p>
+                        {item.applicantName && (
+                          <p className="text-xs text-foreground/80 mt-0.5">
+                            Pemohon: <span className="font-medium text-foreground">{item.applicantName}</span>{' '}
+                            {item.department ? `(${item.department})` : ''}
+                          </p>
+                        )}
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {item.waitingFor ? (
+                            <>
+                              Menunggu persetujuan <strong className="text-foreground">{item.waitingFor}</strong> lebih dulu.
+                            </>
+                          ) : (
+                            'Menunggu approver sebelum Anda.'
+                          )}{' '}
+                          Akan otomatis berpindah ke daftar Menunggu Persetujuan saat tiba giliran Anda.
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center gap-1 self-start rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground sm:self-center">
+                        <Clock className="size-3" /> Belum Giliran
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          })()}
         </section>
       )}
 

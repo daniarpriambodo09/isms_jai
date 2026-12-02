@@ -119,9 +119,9 @@ export async function POST(
 
       for (let i = 0; i < items.length; i++) {
         const it = items[i]
-        if (!it.brand?.trim() || !it.serial_no?.trim() || !it.id_no?.trim()) {
+        if (!it.id_no?.trim()) {
           return NextResponse.json(
-            { error: `Alat #${i + 1}: Merk/Produsen, Serial Number, dan No. Identifikasi Alat wajib diisi.` },
+            { error: `Alat #${i + 1}: No. Identifikasi Alat wajib diisi.` },
             { status: 400 }
           )
         }
@@ -211,9 +211,9 @@ export async function POST(
 
     for (let i = 0; i < items.length; i++) {
       const it = items[i]
-      if (!it.brand?.trim() || !it.serial_no?.trim() || !it.id_no?.trim()) {
+      if (!it.id_no?.trim()) {
         return NextResponse.json(
-          { error: `Alat #${i + 1}: Merk/Produsen, Serial Number, dan No. Identifikasi Alat wajib diisi.` },
+          { error: `Alat #${i + 1}: No. Identifikasi Alat wajib diisi.` },
           { status: 400 }
         )
       }

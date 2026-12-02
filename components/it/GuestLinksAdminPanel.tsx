@@ -39,6 +39,8 @@ import { NetworkPassModal, type NetworkPassData } from '@/components/it/NetworkP
 interface GuestLinksAdminPanelProps {
   defaultApproverName?: string
   onDataChanged?: () => void
+  refreshSignal?: number
+  onLoadingChange?: (loading: boolean) => void
 }
 
 const MONTH_NAMES = [
@@ -63,6 +65,8 @@ const labelClass = 'mb-1 block text-xs font-semibold text-foreground'
 export function GuestLinksAdminPanel({
   defaultApproverName = 'Admin IT',
   onDataChanged,
+  refreshSignal = 0,
+  onLoadingChange,
 }: GuestLinksAdminPanelProps) {
   const [links, setLinks] = useState<ItGuestAccessLink[]>([])
   const [period, setPeriod] = useState<{ year: number; month: number; next_seq: number }>({
@@ -133,6 +137,7 @@ export function GuestLinksAdminPanel({
 
   const fetchGuestLinks = useCallback(async () => {
     setLoading(true)
+    onLoadingChange?.(true)
     try {
       const params = new URLSearchParams()
       if (statusFilter !== 'all') params.set('status', statusFilter)
@@ -149,12 +154,13 @@ export function GuestLinksAdminPanel({
       console.error('Error loading guest links:', err)
     } finally {
       setLoading(false)
+      onLoadingChange?.(false)
     }
-  }, [statusFilter, searchQuery])
+  }, [statusFilter, searchQuery, onLoadingChange])
 
   useEffect(() => {
     fetchGuestLinks()
-  }, [fetchGuestLinks])
+  }, [fetchGuestLinks, refreshSignal])
 
   const buildGuestUrl = (code: string) => {
     const origin = typeof window !== 'undefined' ? window.location.origin : ''

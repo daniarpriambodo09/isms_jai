@@ -817,7 +817,7 @@ function FingerprintPageInner() {
                   </div>
                 </div>
 
-                {/* Departemen & Seksi (INPUT BEBAS / MENGISI LANGSUNG DENGAN SARAN) */}
+                {/* Departemen & Seksi (Sinkron dengan Menu DEPARTEMENT Portal) */}
                 <div className="sm:col-span-2 rounded-2xl border border-border bg-secondary/30 p-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {/* Departemen */}
@@ -829,14 +829,41 @@ function FingerprintPageInner() {
                       </div>
                       <div className="relative">
                         <Building className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                        <select
+                          value={
+                            (rawDepartments.length > 0 ? rawDepartments.map((d) => d.name) : Array.from(DEFAULT_DEPARTMENTS)).includes(department)
+                              ? department
+                              : '__custom__'
+                          }
+                          onChange={(e) => {
+                            const val = e.target.value
+                            if (val === '__custom__') {
+                              setDepartment('')
+                            } else {
+                              setDepartment(val)
+                            }
+                          }}
+                          className="h-11 w-full rounded-xl border border-input bg-card pl-10 pr-3 text-xs sm:text-sm font-semibold text-foreground outline-none transition focus:border-ring focus:ring-4 focus:ring-ring/15 shadow-2xs"
+                          required
+                        >
+                          {(rawDepartments.length > 0 ? rawDepartments.map((d) => d.name) : Array.from(DEFAULT_DEPARTMENTS)).map((dName) => (
+                            <option key={dName} value={dName}>
+                              {dName}
+                            </option>
+                          ))}
+                          <option value="__custom__">Lainnya (Ketik Manual)...</option>
+                        </select>
+                      </div>
+                      {!(rawDepartments.length > 0 ? rawDepartments.map((d) => d.name) : Array.from(DEFAULT_DEPARTMENTS)).includes(department) && (
                         <input
                           type="text"
                           value={department}
                           onChange={(e) => setDepartment(e.target.value)}
-                          placeholder="Ketik nama departemen (contoh: PP - NYS, HR, PGA, Produksi...)"
-                          className="h-11 w-full rounded-xl border border-input bg-card pl-10 pr-3 text-xs sm:text-sm font-semibold text-foreground outline-none transition focus:border-ring focus:ring-4 focus:ring-ring/15 shadow-2xs"
+                          placeholder="Ketik nama departemen..."
+                          className="mt-2 h-10 w-full rounded-xl border border-input bg-card px-3 text-xs sm:text-sm font-semibold text-foreground outline-none transition focus:border-ring focus:ring-4 focus:ring-ring/15"
+                          required
                         />
-                      </div>
+                      )}
                     </div>
 
                     {/* Seksi / Bagian */}
@@ -846,16 +873,58 @@ function FingerprintPageInner() {
                           Seksi / Bagian (課・係) <span className="text-red-500">*</span>
                         </label>
                       </div>
-                      <input
-                        type="text"
-                        value={customSection || sectionChoice}
-                        onChange={(e) => {
-                          setCustomSection(e.target.value)
-                          setSectionChoice(e.target.value)
-                        }}
-                        placeholder="Ketik nama seksi / bagian (contoh: IT, Accounting, QA...)"
-                        className="h-11 w-full rounded-xl border border-input bg-card px-3 text-xs sm:text-sm font-semibold text-foreground outline-none transition focus:border-ring focus:ring-4 focus:ring-ring/15 shadow-2xs"
-                      />
+                      {availableSections.length > 0 ? (
+                        <>
+                          <select
+                            value={
+                              customSection
+                                ? '__custom__'
+                                : availableSections.some((s) => s.name === sectionChoice)
+                                  ? sectionChoice
+                                  : ''
+                            }
+                            onChange={(e) => {
+                              const val = e.target.value
+                              if (val === '__custom__') {
+                                setSectionChoice('')
+                                setCustomSection(' ')
+                              } else {
+                                setCustomSection('')
+                                setSectionChoice(val)
+                              }
+                            }}
+                            className="h-11 w-full rounded-xl border border-input bg-card px-3 text-xs sm:text-sm font-semibold text-foreground outline-none transition focus:border-ring focus:ring-4 focus:ring-ring/15 shadow-2xs"
+                          >
+                            <option value="">-- Pilih Seksi / Bagian --</option>
+                            {availableSections.map((sec) => (
+                              <option key={sec.id} value={sec.name}>
+                                {sec.name}
+                              </option>
+                            ))}
+                            <option value="__custom__">Lainnya (Ketik Manual)...</option>
+                          </select>
+                          {Boolean(customSection) && (
+                            <input
+                              type="text"
+                              value={customSection.trimStart()}
+                              onChange={(e) => setCustomSection(e.target.value)}
+                              placeholder="Ketik nama seksi / bagian..."
+                              className="mt-2 h-10 w-full rounded-xl border border-input bg-card px-3 text-xs sm:text-sm font-semibold text-foreground outline-none transition focus:border-ring focus:ring-4 focus:ring-ring/15"
+                            />
+                          )}
+                        </>
+                      ) : (
+                        <input
+                          type="text"
+                          value={customSection || sectionChoice}
+                          onChange={(e) => {
+                            setCustomSection(e.target.value)
+                            setSectionChoice(e.target.value)
+                          }}
+                          placeholder="Ketik nama seksi / bagian..."
+                          className="h-11 w-full rounded-xl border border-input bg-card px-3 text-xs sm:text-sm font-semibold text-foreground outline-none transition focus:border-ring focus:ring-4 focus:ring-ring/15 shadow-2xs"
+                        />
+                      )}
                     </div>
                   </div>
 

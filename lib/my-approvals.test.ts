@@ -184,7 +184,7 @@ describe('Unified MyApprovals System (Procedure, IT Forms, Special Area, Photo/V
 
       // Verify actionUrls and details
       const itItem = result.pending.find((p) => p.category === 'it_form')
-      expect(itItem?.actionUrl).toBe('/isms-jai/form-it-esign?token=tok-it-sub-21')
+      expect(itItem?.actionUrl).toBe('/persetujuan-saya?stepId=1000201')
       expect(itItem?.applicantName).toBe('Budi Hartono')
       expect(itItem?.department).toBe('Production')
 
@@ -271,7 +271,7 @@ describe('Unified MyApprovals System (Procedure, IT Forms, Special Area, Photo/V
       expect(messages.length).toBe(4)
 
       const itMsg = messages.find((m) => m.category === 'it_form')
-      expect(itMsg?.actionUrl).toBe('/form-it-esign?token=tok-it-22')
+      expect(itMsg?.actionUrl).toBe('/persetujuan-saya?stepId=1000022')
       expect(itMsg?.applicantName).toBe('Siti Rahma')
 
       const procMsg = messages.find((m) => m.category === 'procedure')

@@ -390,8 +390,8 @@ function FormContent() {
 
     // Validate equipment rows
     for (let i = 0; i < items.length; i++) {
-      if (!items[i].brand.trim() || !items[i].serial_no.trim() || !items[i].id_no?.trim()) {
-        setErrorMsg(`Alat #${i + 1}: Produsen/Merk, Serial Number, dan No. / Nama Identifikasi Alat wajib diisi.`)
+      if (!items[i].id_no?.trim()) {
+        setErrorMsg(`Alat #${i + 1}: No. / Nama Identifikasi Alat wajib diisi.`)
         return
       }
     }
@@ -705,14 +705,11 @@ function FormContent() {
                       </span>
                       {it.equipment_type}
                     </div>
-                    <div className="text-muted-foreground mt-1 pl-6">
-                      Merk: <span className="font-medium text-foreground">{it.brand || '-'}</span> | Model:{' '}
-                      <span className="font-medium text-foreground">{it.model || '-'}</span>
-                    </div>
-                    <div className="text-muted-foreground font-mono text-[11px] mt-0.5 pl-6">
-                      S/N: <span className="text-foreground">{it.serial_no || '-'}</span>{' '}
-                      {it.id_no ? `| ID Tag: ${it.id_no}` : ''}
-                    </div>
+                    {it.id_no && (
+                      <div className="text-muted-foreground font-mono text-[11px] mt-1 pl-6">
+                        No. / Nama Identifikasi: <span className="text-foreground">{it.id_no}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
@@ -1480,45 +1477,6 @@ function FormContent() {
 
                   <div>
                     <label className={labelClass}>
-                      Produsen / Merk <span className="text-destructive">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Contoh: Lenovo / Dell / SanDisk"
-                      value={item.brand}
-                      onChange={(e) => handleItemChange(idx, 'brand', e.target.value)}
-                      className={inputClass}
-                    />
-                  </div>
-
-                  <div>
-                    <label className={labelClass}>Model / Tipe Perangkat</label>
-                    <input
-                      type="text"
-                      placeholder="Contoh: ThinkPad L14 / EOS 3000D"
-                      value={item.model}
-                      onChange={(e) => handleItemChange(idx, 'model', e.target.value)}
-                      className={inputClass}
-                    />
-                  </div>
-
-                  <div>
-                    <label className={labelClass}>
-                      Serial Number (S/N) <span className="text-destructive">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Contoh: PF3XXXXX / No S/N"
-                      value={item.serial_no}
-                      onChange={(e) => handleItemChange(idx, 'serial_no', e.target.value)}
-                      className={`${inputClass} font-mono`}
-                    />
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <label className={labelClass}>
                       No. / Nama Identifikasi Alat <span className="text-destructive">*</span>
                     </label>
                     <input
@@ -1887,11 +1845,11 @@ function FormContent() {
                             <div
                               className="text-[11px] text-muted-foreground truncate max-w-[180px]"
                               title={(req.items || [])
-                                .map((it) => `${it.equipment_type} ${it.brand} (S/N: ${it.serial_no})`)
+                                .map((it) => `${it.equipment_type} (${it.id_no || '-'})`)
                                 .join(', ')}
                             >
                               {(req.items || [])
-                                .map((it) => (it.brand ? `${it.brand} ${it.model || ''}` : it.equipment_type))
+                                .map((it) => (it.id_no ? `${it.equipment_type} (${it.id_no})` : it.equipment_type))
                                 .slice(0, 2)
                                 .join(', ')}
                               {(req.items || []).length > 2 ? ' ...' : ''}

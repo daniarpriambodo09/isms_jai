@@ -201,12 +201,10 @@ export async function buildItEquipmentPdf(
       writeCenter(it.equipment_type || 'PC / Laptop', cx, 484.0, 8, fontBold, COLOR_INK, 120)
       // Baris 2: No. identifikasi alat (y=455.6)
       writeCenter(it.id_no || '-', cx, 455.6, 8, fontRegular, COLOR_INK, 120)
-      // Baris 3: Produsen / merk [ ... ] (y=418.2)
-      writeCenter(it.brand || '-', cx, 418.2, 8, fontBold, COLOR_INK, 74)
-      // Baris 4: Model [ ... ] (y=387.0)
-      writeCenter(it.model || '-', cx, 387.0, 8, fontRegular, COLOR_INK, 74)
-      // Baris 5: Serial No. [ ... ] (y=355.8)
-      writeCenter(it.serial_no || '-', cx, 355.8, 7.5, fontRegular, COLOR_INK, 76)
+      // Baris 3-5 (opsional untuk data historis lama): Merk, Model, Serial No.
+      if (it.brand) writeCenter(it.brand, cx, 418.2, 8, fontBold, COLOR_INK, 74)
+      if (it.model) writeCenter(it.model, cx, 387.0, 8, fontRegular, COLOR_INK, 74)
+      if (it.serial_no) writeCenter(it.serial_no, cx, 355.8, 7.5, fontRegular, COLOR_INK, 76)
     }
 
     // Kotak Persetujuan Tahap 1 (IAA / Manager Departemen): "Disetujui (diterima oleh)" (centerX=525, garis tanggal di y=600.1)

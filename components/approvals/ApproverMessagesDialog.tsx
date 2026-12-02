@@ -56,7 +56,7 @@ export function ApproverMessagesDialog({ open, onClose }: { open: boolean; onClo
 
   const goToApprove = (message: Message) => {
     onClose()
-    if (message.category && message.category !== 'procedure' && message.actionUrl) {
+    if (message.category && message.category !== 'procedure' && message.category !== 'it_form' && message.actionUrl) {
       router.push(message.actionUrl)
       return
     }

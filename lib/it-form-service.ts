@@ -437,6 +437,95 @@ export async function seedDefaultApprovers() {
   }
 }
 
+const norm = (v: unknown) => String(v ?? '').trim().toLowerCase()
+
+function approverSections(app: ItFormApprover): string[] {
+  let raw: unknown = app.sections
+  if (typeof raw === 'string') {
+    try { raw = JSON.parse(raw) } catch { raw = [] }
+  }
+  return Array.isArray(raw) ? raw.map(norm).filter(Boolean) : []
+}
+
+/**
+ * Picks exactly one approver per slot for an applicant's department/section.
+ * Priority per slot: manager of the same department whose sections include the
+ * applicant's section → same-department manager without section list →
+ * same-department manager of another section → "Departemen Pemohon"
+ * placeholder → generic approvers (e.g. IT Section). Managers that belong to a
+ * DIFFERENT department are never picked, so the chain always follows the
+ * department/section chosen on the form.
+ */
+export async function resolveItApproverChain(
+  formCode: string,
+  department?: string,
+  section?: string
+): Promise<ItFormApprover[]> {
+  const dept = norm(department)
+  const sec = norm(section)
+  const res = await query<ItFormApprover>(
+    `SELECT * FROM it_form_approvers WHERE form_code = $1 AND is_active = true ORDER BY slot_number ASC, sort_order ASC, id ASC`,
+    [formCode]
+  )
+  const masterRes = await query<{ name: string }>('SELECT name FROM departments').catch(() => ({ rows: [] as { name: string }[] }))
+  const masterDepts = new Set(masterRes.rows.map((r) => norm(r.name)))
+
+  const bySlot = new Map<number, ItFormApprover[]>()
+  for (const app of res.rows) {
+    const list = bySlot.get(app.slot_number) ?? []
+    list.push(app)
+    bySlot.set(app.slot_number, list)
+  }
+
+  const chain: ItFormApprover[] = []
+  for (const [slot, candidates] of [...bySlot.entries()].sort((a, b) => a[0] - b[0])) {
+    const distinctDepts = new Set(candidates.map((c) => norm(c.department)))
+    const isDeptManagerSlot =
+      distinctDepts.size > 1 ||
+      candidates.some((c) => norm(c.department) === 'departemen pemohon' || masterDepts.has(norm(c.department)))
+
+    let best: ItFormApprover | null = null
+    let bestScore = Infinity
+    for (const c of candidates) {
+      const cDept = norm(c.department)
+      const cSecs = approverSections(c)
+      let score: number
+      if (dept && cDept === dept) {
+        if (sec && cSecs.includes(sec)) score = 0
+        else if (cSecs.length === 0) score = 1
+        else score = 2
+      } else if (cDept === 'departemen pemohon') {
+        score = 3
+      } else if (!isDeptManagerSlot || !cDept) {
+        score = 4
+      } else {
+        continue // manager of another department — never route there
+      }
+      if (score < bestScore) {
+        best = c
+        bestScore = score
+      }
+    }
+    if (best) chain.push(best)
+    else if (isDeptManagerSlot) {
+      // No manager registered for this department: keep the slot as a placeholder
+      const tpl = candidates[0]
+      chain.push({
+        ...tpl,
+        id: 0,
+        slot_number: slot,
+        person_name: `Manager ${department || 'Departemen'}${section ? ' / ' + section : ''}`,
+        role_title: 'Departemen MANAGER / J. MANAGER',
+        initials: '',
+        email: null as any,
+        department: department || 'Departemen Pemohon',
+        sections: section ? [section] : [],
+      })
+    }
+  }
+  return chain
+}
+
 export async function getItApprovers(
   formCode?: string,
   department?: string,
@@ -461,35 +550,7 @@ export async function getItApprovers(
 
   // When resolving the actual approval chain pipeline for a form
   if (formCode) {
-    const cleanDept = department ? department.trim() : ''
-    const cleanSection = section ? section.trim().toLowerCase() : ''
-
-    const res = await query<ItFormApprover>(
-      `SELECT * FROM it_form_approvers
-       WHERE form_code = $1 AND is_active = true
-       ORDER BY slot_number ASC,
-         (CASE
-            -- Exact department AND section matches one of manager's assigned sections
-            WHEN $2 <> '' AND lower(trim(COALESCE(department, ''))) = lower(trim($2))
-                 AND $3 <> '' AND (sections::text ILIKE '%' || $3 || '%') THEN 0
-            -- Exact department match (manager oversees all sections or department in general)
-            WHEN $2 <> '' AND lower(trim(COALESCE(department, ''))) = lower(trim($2)) THEN 1
-            -- Generic department placeholder
-            WHEN lower(trim(COALESCE(department, ''))) = 'departemen pemohon' THEN 2
-            ELSE 3
-          END) ASC,
-         sort_order ASC, id ASC`,
-      [formCode, cleanDept, cleanSection]
-    )
-
-    // Deduplicate by slot_number: exactly 1 approver per slot_number stage
-    const slotMap = new Map<number, ItFormApprover>()
-    for (const app of res.rows) {
-      if (!slotMap.has(app.slot_number)) {
-        slotMap.set(app.slot_number, app)
-      }
-    }
-    const deduplicated = Array.from(slotMap.values()).sort((a, b) => a.slot_number - b.slot_number)
+    const deduplicated = await resolveItApproverChain(formCode, department, section)
 
     if (deduplicated.length === 0 && formCode === 'ISMS-F-02-00-002') {
       deduplicated.push({
@@ -671,27 +732,12 @@ export async function createItFormSubmission(data: {
 
   const token = crypto.randomBytes(24).toString('hex')
 
-  // Get active approvers configured for this form, prioritizing matches for applicant's department
-  const approvers = await query<ItFormApprover>(
-    `SELECT * FROM it_form_approvers
-     WHERE form_code = $1 AND is_active = true
-     ORDER BY slot_number ASC,
-       (CASE
-          WHEN lower(trim(COALESCE(department, ''))) = lower(trim($2)) THEN 0
-          WHEN lower(trim(COALESCE(department, ''))) = 'departemen pemohon' THEN 1
-          ELSE 2
-        END) ASC,
-       sort_order ASC`,
-    [data.form_code, data.department]
-  )
-
-  // Deduplicate by slot_number (keeping the best matching approver per slot)
-  const slotMap = new Map<number, ItFormApprover>()
-  for (const app of approvers.rows) {
-    if (!slotMap.has(app.slot_number)) {
-      slotMap.set(app.slot_number, app)
-    }
-  }
+  // Resolve approvers per slot, matched to the applicant's department AND section
+  const applicantSection = typeof data.form_data?.section === 'string' ? data.form_data.section : ''
+  const slotMap = new Map<number, ItFormApprover>()
+  for (const app of await resolveItApproverChain(data.form_code, data.department, applicantSection)) {
+    slotMap.set(app.slot_number, app)
+  }
   // For Slot 1 (Departemen Manager) on standard IT forms, if generic or placeholder, check if a manager is registered for this department on other IT forms
   const currentSlot1 = slotMap.get(1)
   if (
@@ -705,8 +751,10 @@ export async function createItFormSubmission(data: {
            AND is_active = true
            AND lower(trim(department)) = lower(trim($1))
            AND email IS NOT NULL AND email NOT LIKE '%@jai.local'
-         ORDER BY id DESC LIMIT 1`,
-        [data.department]
+         ORDER BY (CASE WHEN $2 <> '' AND sections::text ILIKE '%"' || $2 || '"%' THEN 0
+                        WHEN jsonb_array_length(COALESCE(sections, '[]'::jsonb)) = 0 THEN 1 ELSE 2 END) ASC,
+                  id DESC LIMIT 1`,
+        [data.department, applicantSection]
       )
       if (crossDeptMgr.rowCount && crossDeptMgr.rows[0]) {
         slotMap.set(1, { ...crossDeptMgr.rows[0], form_code: data.form_code, form_name: formName })

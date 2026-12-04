@@ -1,7 +1,8 @@
 // components/documents/DocumentViewModal.tsx
 'use client'
 
-import { Download, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Download, Maximize2, Minimize2, X } from 'lucide-react'
 import PDFViewer from '@/components/documents/PDFViewer'
 import ExcelViewer from '@/components/documents/ExcelViewer'
 import { API_BASE_PATH } from '@/lib/config'
@@ -45,6 +46,9 @@ export function DocumentViewModal({
   badge?: React.ReactNode
 }) {
   useEscapeClose(open, onClose)
+  // Full-screen view (wide documents such as the ISMS organisation chart).
+  const [full, setFull] = useState(false)
+  useEffect(() => { if (!open) setFull(false) }, [open])
 
   if (!open) return null
 
@@ -55,13 +59,25 @@ export function DocumentViewModal({
   return (
     // Opens with a fade + rise (.modal-backdrop / .modal-card in globals.css);
     // a click on the dimmed area closes it, like Escape.
-    <div className="modal-backdrop fixed inset-0 z-50 grid place-items-center bg-[color-mix(in_oklch,_var(--p-950)_50%,_transparent)] p-4 max-[680px]:p-2" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={fileName} onClick={(event) => event.stopPropagation()} className={`modal-card flex w-full flex-col overflow-hidden rounded-2xl bg-white shadow-[0_20px_50px_color-mix(in_oklch,_var(--p-950)_25%,_transparent)] ${isCompact ? 'max-w-[960px]' : 'h-[85vh] max-w-[900px] max-[680px]:h-[92dvh]'}`}>
+    <div className={`modal-backdrop fixed inset-0 z-50 grid place-items-center bg-[color-mix(in_oklch,_var(--p-950)_50%,_transparent)] ${full ? 'p-0' : 'p-4 max-[680px]:p-2'}`} onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={fileName} onClick={(event) => event.stopPropagation()} className={`modal-card flex w-full flex-col overflow-hidden rounded-2xl bg-white shadow-[0_20px_50px_color-mix(in_oklch,_var(--p-950)_25%,_transparent)] ${isCompact ? 'max-w-[960px]' : full ? 'h-[100dvh] max-w-none rounded-none' : 'h-[94vh] max-w-[min(1400px,96vw)] max-[680px]:h-[92dvh]'}`}>
         <div className="flex items-center justify-between border-b border-[color:var(--p-border)] px-5 py-4">
           <div className="flex min-w-0 items-center gap-2">
             <h2 className="truncate text-[14px] font-semibold text-[color:var(--p-800)]">{fileName}</h2>
             {badge}
           </div>
+          <div className="flex flex-none items-center gap-1">
+          {!isCompact && (
+            <button
+              type="button"
+              onClick={() => setFull((v) => !v)}
+              aria-label={full ? 'Perkecil tampilan' : 'Tampilan layar penuh'}
+              title={full ? 'Perkecil tampilan' : 'Layar penuh'}
+              className="grid h-8 w-8 place-items-center rounded-full text-[color:var(--p-muted2)] hover:bg-[color:var(--p-surface2)]"
+            >
+              {full ? <Minimize2 className="w-[17px]" /> : <Maximize2 className="w-[17px]" />}
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}
@@ -70,6 +86,7 @@ export function DocumentViewModal({
           >
             <X className="w-[18px]" />
           </button>
+          </div>
         </div>
         {kind === 'video' && (
           <video controls autoPlay src={serveUrl} className="max-h-[80vh] w-full bg-black" />

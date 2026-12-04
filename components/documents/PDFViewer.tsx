@@ -173,7 +173,7 @@ export default function PDFViewer({ filePath, fileName, sourceUrl }: PDFViewerPr
         - IDM tidak bisa mengintersep blob: URL
       */}
       <object
-        data={blobUrl}
+        data={`${blobUrl}#view=FitH&zoom=page-width`}
         type="application/pdf"
         className="w-full h-full border-0"
         style={{ minHeight: '600px', display: 'block' }}
